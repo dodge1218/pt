@@ -8,6 +8,7 @@ import addFormats from "ajv-formats";
 import { prisma } from "../src/lib/prisma";
 import { createWorkPacket, exportWorkReceipt, getWorkPacket, HandoffError, transitionWorkPacket } from "../src/lib/handoff";
 import { canAccessTicket } from "../src/lib/ticket-access";
+import { getProjectForViewerWithVisibleTickets } from "../src/lib/project-access";
 
 const suffix = Math.random().toString(36).slice(2);
 let ownerId = "";
@@ -138,6 +139,21 @@ test("packet lifecycle is versioned, authorized, idempotent, redacted, and expor
     (error: unknown) => error instanceof HandoffError && error.status === 403,
   );
 
+  await assert.rejects(
+    () => transitionWorkPacket({
+      ticketId, actor: owner, command: "review", idempotencyKey: "test:review-incomplete:" + suffix,
+      input: { expectedRevision: 4, submissionVersion: 1, decision: "ACCEPT", rationale: "Attempt acceptance without checking the criterion.", criteriaResults: [] },
+    }),
+    (error: unknown) => error instanceof HandoffError && error.status === 400,
+  );
+  await assert.rejects(
+    () => transitionWorkPacket({
+      ticketId, actor: owner, command: "review", idempotencyKey: "test:review-not-accepted:" + suffix,
+      input: { expectedRevision: 4, submissionVersion: 1, decision: "ACCEPT", rationale: "Attempt acceptance with an unresolved criterion.", criteriaResults: [{ criterion: "A focused check passes.", outcome: "not_checked" }] },
+    }),
+    (error: unknown) => error instanceof HandoffError && error.status === 400,
+  );
+
   const revisionRequest = await transitionWorkPacket({
     ticketId,
     actor: owner,
@@ -148,7 +164,7 @@ test("packet lifecycle is versioned, authorized, idempotent, redacted, and expor
       submissionVersion: 1,
       decision: "REQUEST_CHANGES",
       rationale: "State the exact test command in the evidence.",
-      criteriaResults: [{ criterion: "Focused check passes.", outcome: "change" }],
+      criteriaResults: [{ criterion: "A focused check passes.", outcome: "change" }],
       nextAction: "Resubmit with the command and result.",
     },
   });
@@ -185,7 +201,7 @@ test("packet lifecycle is versioned, authorized, idempotent, redacted, and expor
       submissionVersion: 2,
       decision: "ACCEPT",
       rationale: "The revised evidence answers the acceptance criteria.",
-      criteriaResults: [{ criterion: "Focused check passes.", outcome: "accept" }],
+      criteriaResults: [{ criterion: "A focused check passes.", outcome: "accept" }],
     },
   });
   assert.equal(accepted.packet.state, "ACCEPTED");
@@ -251,6 +267,29 @@ test("ticket visibility checks require owner, accepted friendship, or bridge mem
   assert.equal(await canAccessTicket(friendsTicket, outsiderId), true);
 });
 
+test("project page data is restricted to collaborators and visible tickets", async () => {
+  const project = await prisma.project.create({
+    data: { name: "Project visibility " + suffix, description: "Authorization regression", ownerId, contributors: { create: { userId: collaboratorId } } },
+  });
+  const ownPrivate = await prisma.ticket.create({
+    data: { title: "Owner private " + suffix, content: "private", authorId: ownerId, projectId: project.id, visibility: "PRIVATE" },
+  });
+  const publicTicket = await prisma.ticket.create({
+    data: { title: "Public " + suffix, content: "public", authorId: outsiderId, projectId: project.id, visibility: "PUBLIC" },
+  });
+  const friendsTicket = await prisma.ticket.create({
+    data: { title: "Friends " + suffix, content: "friends", authorId: outsiderId, projectId: project.id, visibility: "FRIENDS" },
+  });
+  const [ownerView, collaboratorView, outsiderView] = await Promise.all([
+    getProjectForViewerWithVisibleTickets(project.id, ownerId),
+    getProjectForViewerWithVisibleTickets(project.id, collaboratorId),
+    getProjectForViewerWithVisibleTickets(project.id, outsiderId),
+  ]);
+  assert.deepEqual(new Set(ownerView?.tickets.map((ticket) => ticket.id)), new Set([ownPrivate.id, publicTicket.id, friendsTicket.id]));
+  assert.deepEqual(new Set(collaboratorView?.tickets.map((ticket) => ticket.id)), new Set([publicTicket.id]));
+  assert.equal(outsiderView, null);
+});
+
 test("concurrent reviews can commit only one decision for a submission revision", async () => {
   const packet = await createWorkPacket(ownerId, {
     title: "Concurrent review test",
@@ -276,11 +315,11 @@ test("concurrent reviews can commit only one decision for a submission revision"
   const attempts = await Promise.allSettled([
     transitionWorkPacket({
       ticketId: packet.ticketId, actor: owner, command: "review", idempotencyKey: "test:race-review-a:" + suffix,
-      input: { expectedRevision: 2, submissionVersion: 1, decision: "ACCEPT", rationale: "Accepted." },
+      input: { expectedRevision: 2, submissionVersion: 1, decision: "ACCEPT", rationale: "Accepted.", criteriaResults: [{ criterion: "Only one review is recorded.", outcome: "accept" }] },
     }),
     transitionWorkPacket({
       ticketId: packet.ticketId, actor: owner, command: "review", idempotencyKey: "test:race-review-b:" + suffix,
-      input: { expectedRevision: 2, submissionVersion: 1, decision: "REJECT", rationale: "Rejected." },
+      input: { expectedRevision: 2, submissionVersion: 1, decision: "REJECT", rationale: "Rejected.", criteriaResults: [{ criterion: "Only one review is recorded.", outcome: "reject" }] },
     }),
   ]);
   assert.equal(attempts.filter((attempt) => attempt.status === "fulfilled").length, 1);
@@ -369,7 +408,7 @@ test("shell/MCP-style agent receipt preserves unknown metrics and session proven
   });
   await transitionWorkPacket({
     ticketId: packet.ticketId, actor: owner, command: "review", idempotencyKey: "test:shell-review:" + suffix,
-    input: { expectedRevision: 2, submissionVersion: 1, decision: "ACCEPT", rationale: "The evidence satisfies the check." },
+    input: { expectedRevision: 2, submissionVersion: 1, decision: "ACCEPT", rationale: "The evidence satisfies the check.", criteriaResults: [{ criterion: "Receipt identifies runtime and evidence reference.", outcome: "accept" }] },
   });
   const receipt = JSON.parse(await exportWorkReceipt(packet.ticketId, owner));
   assert.equal(receipt.submissions[0].runtime, "openclaw-shell");
@@ -385,7 +424,7 @@ test("maintainer workflow carries a GitHub PR reference through human handoff an
     description: "Keep the exact PR reference with this bounded review request.",
     goal: "Review the patch and record the outcome.",
     scope: "One pull request; no GitHub write-back.",
-    acceptanceCriteria: ["The reviewer records a decision against the submitted evidence."],
+    acceptanceCriteria: ["The reviewer records a decision against the submitted evidence.", "Automated GitHub checks are fetched."],
     contextReferences: [{
       uri: "https://github.com/example/repo/pull/42",
       label: "Pull request 42",
@@ -411,7 +450,7 @@ test("maintainer workflow carries a GitHub PR reference through human handoff an
   });
   await transitionWorkPacket({
     ticketId: packet.ticketId, actor: owner, command: "review", idempotencyKey: "test:github-review:" + suffix,
-    input: { expectedRevision: 2, submissionVersion: 1, decision: "PARTIAL", rationale: "Review is recorded; external checks were not fetched." },
+    input: { expectedRevision: 2, submissionVersion: 1, decision: "PARTIAL", rationale: "Review is recorded; external checks were not fetched.", criteriaResults: [{ criterion: "The reviewer records a decision against the submitted evidence.", outcome: "accept" }, { criterion: "Automated GitHub checks are fetched.", outcome: "not_checked" }] },
   });
   const receipt = JSON.parse(await exportWorkReceipt(packet.ticketId, owner));
   assert.equal(receipt.packet.state, "PARTIALLY_ACCEPTED");

@@ -305,6 +305,21 @@ export async function transitionWorkPacket(params: {
             where: { packetId_version: { packetId: packet.id, version: input.submissionVersion } },
           });
           if (!submission) throw new HandoffError("Submission not found", 404);
+          const expectedCriteria = parseJson(packet.acceptanceCriteria);
+          const submittedCriteria = input.criteriaResults as Array<{ criterion: string; outcome: string }>;
+          if (!Array.isArray(expectedCriteria) || submittedCriteria.length !== expectedCriteria.length ||
+              expectedCriteria.some((criterion: string) => submittedCriteria.filter((result) => result.criterion === criterion).length !== 1)) {
+            throw new HandoffError("Review must record exactly one result for every acceptance criterion");
+          }
+          if (input.decision === "ACCEPT" && submittedCriteria.some((result) => result.outcome !== "accept")) {
+            throw new HandoffError("Accept requires an explicit accept result for every criterion");
+          }
+          if (input.decision === "PARTIAL" && (!submittedCriteria.some((result) => result.outcome === "accept") || submittedCriteria.every((result) => result.outcome === "accept"))) {
+            throw new HandoffError("Partial acceptance requires at least one accepted and one unresolved criterion");
+          }
+          if (input.decision === "REQUEST_CHANGES" && !submittedCriteria.some((result) => result.outcome === "change")) {
+            throw new HandoffError("Requesting changes requires at least one criterion marked change");
+          }
           const stateByDecision: Record<string, HandoffState> = {
             ACCEPT: "ACCEPTED",
             PARTIAL: "PARTIALLY_ACCEPTED",

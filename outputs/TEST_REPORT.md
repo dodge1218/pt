@@ -1,13 +1,13 @@
 # ProofTicket Verification Report
 
-Updated: 2026-12-12. Branch: `codex/proofticket-portable-handoff`. No push or deployment was performed. The prior May 2026 report is preserved as `_archive/TEST_REPORT-2026-05-27-historical.md`; its results are not evidence of current behavior.
+Updated: 2026-12-12. Branch: `codex/proofticket-portable-handoff`. A feature-branch push is authorized after final verification; no deployment was performed. The prior May 2026 report is preserved as `_archive/TEST_REPORT-2026-05-27-historical.md`; its results are not evidence of current behavior.
 
 ## Product slice verified
 
 - Portable ticket-anchored packet with claim, clarification, answer, handoff, submission versions, human review, expiry, abandon, and next-action state.
 - Expected-revision transitions, unique idempotency, human/agent identity checks, bridge/project scope checks, redaction, deterministic receipt export, and published JSON Schema v1.
 - Authenticated human review in the app; local human CLI limited to SQLite/loopback Postgres and `PROOFTICKET_LOCAL_OPERATOR_EMAIL`; agent CLI/MCP identity from enabled hashed API key.
-- Legacy shared-secret human approval removed. Private ticket response reads now check parent ticket authorization; project API reads require owner/contributor and filter ticket visibility.
+- Legacy shared-secret human approval removed. Private ticket response reads now check parent ticket authorization; project API and detail-page reads require owner/contributor; the detail page filters tickets by visibility and removes deleted tickets.
 - Five-minute CLI example finishes `ACCEPTED`; automated test invokes the actual CLI without a browser cookie. The web surface now includes a no-login synthetic walkthrough and bridge recipient, transfer, owner-review, evidence, event-summary, and receipt controls.
 
 ## Exact checks
@@ -19,13 +19,13 @@ Updated: 2026-12-12. Branch: `codex/proofticket-portable-handoff`. No push or de
 | `npx prisma validate` | PASS (`prisma/schema.prisma`). |
 | `DATABASE_URL=postgresql://proofticket:proofticket@localhost:5432/proofticket npx prisma validate --schema prisma/schema.postgres.prisma` | PASS. This validates the schema; no Postgres server integration test was run. |
 | `npx tsc --noEmit` | PASS. |
-| `npm run test:handoff` | PASS: 8 real-database SQLite tests; lifecycle/revision, redaction/export determinism and schema validation, expiry, private visibility, concurrent reviews, scoped handoff lineage, full local CLI flow, shell-runtime session provenance/redaction, and GitHub reference handoff/review. |
+| `npm run test:handoff` | PASS: 9 real-database SQLite tests; lifecycle/revision, explicit criterion-level review outcomes and rejection of incomplete acceptance, redaction/export determinism and schema validation, expiry, private ticket/project visibility, concurrent reviews, scoped handoff lineage, full local CLI flow, shell-runtime session provenance/redaction, and GitHub reference handoff/review. |
 | `npm run mcp:smoke` | PASS; discovers packet, action-create, and artifact tools. This is framing/tool-discovery coverage, not a live MCP server auth test. |
 | `npm run smoke:redaction` | PASS (`redaction smoke ok`). |
 | `npm run demo:readiness` | PASS: 46 required files and 17 package scripts; stale/private scan passed. |
 | `npm run build` | PASS; optimized Next.js 15.5.29 build, 29 static pages generated, packet routes plus demo, icon, robots, and sitemap included. |
 | `git diff --check` | PASS. |
-| Local production browser audit — mobile | PASS: homepage 100/100/100/100 (48 checks, 0 failed); sample demo 100/100/100/100 (49 checks, 0 failed) for Accessibility/Best Practices/SEO/Agentic Browsing. |
+| Local production browser audit — mobile | PASS: homepage 100/100/100/100 (48 checks, 0 failed); sample demo 100/100/100/100 (49 checks, 0 failed) for Accessibility/Best Practices/SEO/Agentic Browsing, rerun after the final content changes. |
 | Local production browser audit — desktop | PASS: homepage 100/100/100/100 (48 checks, 0 failed); sample demo 100/100/100/100 (49 checks, 0 failed) for Accessibility/Best Practices/SEO/Agentic Browsing. |
 | Local production browser console/network | PASS: no console messages; page CSS, scripts, font, and `icon.svg` requests returned 200. |
 | Local responsive check | PASS: 390 px viewport, no horizontal overflow; packet hero and five-stage sample manually inspected. |
@@ -48,4 +48,4 @@ Security updates moved Next.js to 15.5.29, Auth.js to 5.0.0-beta.32, Zod to 4.6.
 
 ## Deployment state
 
-Feature branch `codex/proofticket-portable-handoff` contains the reviewed ProofTicket changes requested for GitHub. No production deployment, public release, or external account change occurred. Existing user changes/deletions outside the selected product scope were preserved.
+Feature branch `codex/proofticket-portable-handoff` contains the reviewed ProofTicket changes requested for GitHub. The branch push is authorized; no production deployment, public release, or external account change occurred. Existing user changes/deletions outside the selected product scope were preserved.

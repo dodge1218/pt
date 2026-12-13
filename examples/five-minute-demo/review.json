@@ -5,7 +5,19 @@
   "rationale": "The submitted work and evidence satisfy the acceptance criteria.",
   "criteriaResults": [
     {
-      "criterion": "Only ticket owners and authorized bridge members can read private responses and comments.",
+      "criterion": "An unauthenticated request cannot read a private ticket's responses.",
+      "outcome": "accept"
+    },
+    {
+      "criterion": "A signed-in non-member receives a forbidden or not-found response.",
+      "outcome": "accept"
+    },
+    {
+      "criterion": "The ticket owner and bridge members can read responses.",
+      "outcome": "accept"
+    },
+    {
+      "criterion": "The regression test uses the real database-backed access policy.",
       "outcome": "accept"
     }
   ],

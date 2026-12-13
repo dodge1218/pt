@@ -1,6 +1,8 @@
 export const dynamic = "force-dynamic";
+import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { notFound } from "next/navigation";
+import { getProjectForViewerWithVisibleTickets } from "@/lib/project-access";
+import { notFound, redirect } from "next/navigation";
 import { TicketCard } from "@/components/ticket-card";
 import Link from "next/link";
 
@@ -10,23 +12,9 @@ export default async function ProjectDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-
-  const project = await prisma.project.findUnique({
-    where: { id },
-    include: {
-      owner: { select: { id: true, name: true, image: true, github: true } },
-      tickets: {
-        where: { deletedAt: null },
-        orderBy: { createdAt: "desc" },
-        include: {
-          author: { select: { id: true, name: true, image: true, github: true } },
-          _count: { select: { responses: true } },
-        },
-      },
-      contributors: true,
-    },
-  });
-
+  const session = await auth();
+  if (!session?.user?.id) redirect("/login");
+  const project = await getProjectForViewerWithVisibleTickets(id, session.user.id);
   if (!project) notFound();
 
   // Resolve contributor user info
