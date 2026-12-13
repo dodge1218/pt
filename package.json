@@ -6,6 +6,7 @@
     "prebuild": "node scripts/prebuild.mjs",
     "preflight": "node scripts/preflight.mjs",
     "preflight:production": "NODE_ENV=production node scripts/preflight.mjs --production",
+    "demo:ticket": "tsx scripts/demo-ticket.ts",
     "demo:readiness": "node scripts/check-demo-readiness.mjs",
     "smoke:redaction": "tsx scripts/smoke-redaction.ts",
     "setup:local": "node scripts/setup-local.mjs",

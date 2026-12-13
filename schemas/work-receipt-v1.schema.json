@@ -5,6 +5,41 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "ticket", "packet", "events", "submissions", "nextAction", "integrity"],
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+    "reportedMetrics": {
+      "type": "object",
+      "description": "Contributor reports only. Omitted fields are unknown. Older v1 receipts can lack source and cost basis.",
+      "additionalProperties": false,
+      "properties": {
+        "inputTokens": { "$ref": "#/$defs/count" },
+        "outputTokens": { "$ref": "#/$defs/count" },
+        "cacheReadTokens": { "$ref": "#/$defs/count" },
+        "cacheWrite5mTokens": { "$ref": "#/$defs/count" },
+        "cacheWrite1hTokens": { "$ref": "#/$defs/count" },
+        "elapsedSeconds": { "$ref": "#/$defs/count" },
+        "turns": { "$ref": "#/$defs/count", "description": "Contributor prompts, separate from model calls." },
+        "modelCalls": { "$ref": "#/$defs/count" },
+        "toolCalls": { "$ref": "#/$defs/count" },
+        "cost": { "type": "number", "minimum": 0 },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+        "costBasis": { "enum": ["reported", "estimate", "subscription_equivalent"] },
+        "source": { "type": "string", "maxLength": 200 },
+        "checks": {
+          "type": "array", "maxItems": 50,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["name", "outcome"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "outcome": { "enum": ["pass", "fail", "skipped"] },
+              "evidence": { "type": "string", "minLength": 1, "maxLength": 2000 }
+            }
+          }
+        }
+      }
+    }
+  },
   "properties": {
     "schemaVersion": { "const": 1 },
     "ticket": {
@@ -23,6 +58,13 @@
       "items": {
         "type": "object",
         "required": ["type", "actor", "idempotencyKey", "payload", "createdAt"],
+        "if": { "properties": { "payload": { "required": ["reimbursementOffer"] } } },
+        "then": {
+          "properties": {
+            "type": { "const": "REVIEWED" },
+            "actor": { "properties": { "kind": { "const": "HUMAN" } } }
+          }
+        },
         "properties": {
           "type": { "enum": ["CREATED", "CLAIMED", "CLARIFICATION_REQUESTED", "CLARIFICATION_ANSWERED", "HANDED_OFF", "SUBMITTED", "REVIEWED", "ABANDONED", "EXPIRED"] },
           "actor": {
@@ -31,7 +73,32 @@
             "properties": { "kind": { "enum": ["HUMAN", "AGENT", "SYSTEM"] }, "id": { "type": "string" } }
           },
           "idempotencyKey": { "type": "string" },
-          "payload": {},
+          "payload": {
+            "description": "Only an owner review of an accepted private submission can carry an offer. No money moves.",
+            "type": "object",
+            "properties": {
+              "reimbursementOffer": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["amount", "currency", "recipientUserId"],
+                "properties": {
+                  "amount": { "type": "number", "exclusiveMinimum": 0 },
+                  "currency": { "const": "USD" },
+                  "recipientUserId": { "type": "string", "minLength": 1 }
+                }
+              }
+            },
+            "if": { "required": ["reimbursementOffer"] },
+            "then": {
+              "required": ["offerReimbursement", "decision", "submissionVersion", "contentHash"],
+              "properties": {
+                "offerReimbursement": { "const": true },
+                "decision": { "const": "ACCEPT" },
+                "submissionVersion": { "type": "integer", "minimum": 1 },
+                "contentHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+              }
+            }
+          },
           "createdAt": { "type": "string", "format": "date-time" }
         }
       }
@@ -54,7 +121,7 @@
           "outputReferences": { "type": "array" },
           "evidenceReferences": { "type": "array" },
           "provenance": { "type": "object" },
-          "reportedMetrics": { "type": "object", "description": "Reported values only. Missing fields mean not reported; they are not inferred." },
+          "reportedMetrics": { "$ref": "#/$defs/reportedMetrics" },
           "contentHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
           "createdAt": { "type": "string", "format": "date-time" },
           "review": {

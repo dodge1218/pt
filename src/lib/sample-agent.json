@@ -1,0 +1,295 @@
+{
+  "schemaVersion": 1,
+  "ticket": {
+    "id": "cmxlboq020003twm54txh3u3d",
+    "title": "Export filtered rows as CSV",
+    "description": "You should let me download just the rows I filtered.",
+    "createdAt": "2026-12-13T04:07:26.114Z"
+  },
+  "packet": {
+    "schemaVersion": 1,
+    "title": "Export filtered rows as CSV",
+    "description": "You should let me download just the rows I filtered.",
+    "goal": "Export filtered rows as CSV",
+    "scope": "Build a CSV exporter against the sample table and send back a patch.",
+    "constraints": [
+      "Use only the sample data.",
+      "Leave the project repository untouched."
+    ],
+    "acceptanceCriteria": [
+      "Only matching rows appear in the file.",
+      "Column order matches the table.",
+      "Commas and quotes survive the export."
+    ],
+    "contextReferences": [
+      {
+        "uri": "example://filtered-table",
+        "label": "Sample table",
+        "visibility": "shared"
+      }
+    ],
+    "allowedAuthority": [
+      "read",
+      "propose"
+    ],
+    "budget": null,
+    "expiresAt": null,
+    "dependencies": [],
+    "outputFormat": "A patch and a test report",
+    "recipient": {
+      "kind": "AGENT",
+      "id": "maya-agent"
+    },
+    "state": "ACCEPTED",
+    "revision": 3,
+    "currentSubmission": 1
+  },
+  "events": [
+    {
+      "type": "CREATED",
+      "actor": {
+        "kind": "HUMAN",
+        "id": "maya"
+      },
+      "idempotencyKey": "created:sample:create",
+      "payload": {
+        "packet": {
+          "schemaVersion": 1,
+          "title": "Export filtered rows as CSV",
+          "description": "You should let me download just the rows I filtered.",
+          "goal": "Export filtered rows as CSV",
+          "scope": "Build a CSV exporter against the sample table and send back a patch.",
+          "constraints": [
+            "Use only the sample data.",
+            "Leave the project repository untouched."
+          ],
+          "acceptanceCriteria": [
+            "Only matching rows appear in the file.",
+            "Column order matches the table.",
+            "Commas and quotes survive the export."
+          ],
+          "contextReferences": [
+            {
+              "uri": "example://filtered-table",
+              "label": "Sample table",
+              "visibility": "shared"
+            }
+          ],
+          "allowedAuthority": [
+            "read",
+            "propose"
+          ],
+          "dependencies": [],
+          "outputFormat": "A patch and a test report",
+          "recipient": {
+            "kind": "AGENT",
+            "id": "maya-agent"
+          },
+          "visibility": "PRIVATE"
+        },
+        "actor": {
+          "kind": "HUMAN",
+          "id": "maya"
+        }
+      },
+      "createdAt": "2026-12-13T04:07:26.118Z"
+    },
+    {
+      "type": "CLAIMED",
+      "actor": {
+        "kind": "AGENT",
+        "id": "maya-agent"
+      },
+      "idempotencyKey": "sample:claim",
+      "payload": {
+        "expectedRevision": 0
+      },
+      "createdAt": "2026-12-13T04:07:26.132Z"
+    },
+    {
+      "type": "SUBMITTED",
+      "actor": {
+        "kind": "AGENT",
+        "id": "maya-agent"
+      },
+      "idempotencyKey": "sample:submit",
+      "payload": {
+        "expectedRevision": 1,
+        "runtime": "coding-cli",
+        "summary": "Added a download button that exports the filtered table as CSV.",
+        "done": "Built the exporter and checked the output against the sample table.",
+        "notDone": "No changes were made to the project repository.",
+        "outputReferences": [
+          {
+            "uri": "repo://exports/csv.patch",
+            "label": "CSV patch",
+            "visibility": "shared"
+          }
+        ],
+        "evidenceReferences": [
+          {
+            "uri": "test://csv-export",
+            "label": "CSV export checks",
+            "visibility": "shared"
+          }
+        ],
+        "provenance": {
+          "source": "Synthetic example. Usage, checks and artifacts are illustrative."
+        },
+        "reportedMetrics": {
+          "inputTokens": 18240,
+          "outputTokens": 3860,
+          "elapsedSeconds": 754,
+          "turns": 6,
+          "cost": 1.84,
+          "currency": "USD",
+          "costBasis": "estimate",
+          "source": "Example usage report",
+          "checks": [
+            {
+              "name": "Only matching rows appear in the file.",
+              "outcome": "pass",
+              "evidence": "test://csv-export/1"
+            },
+            {
+              "name": "Column order matches the table.",
+              "outcome": "pass",
+              "evidence": "test://csv-export/2"
+            },
+            {
+              "name": "Commas and quotes survive the export.",
+              "outcome": "pass",
+              "evidence": "test://csv-export/3"
+            }
+          ]
+        },
+        "submissionId": "cmxlboq10000btwm5y1fquhcq",
+        "version": 1,
+        "contentHash": "7a10d2e5f55bb6a62b08b91edfbd4cf5430f463bbd1abdc4c7395a0a924e5326"
+      },
+      "createdAt": "2026-12-13T04:07:26.150Z"
+    },
+    {
+      "type": "REVIEWED",
+      "actor": {
+        "kind": "HUMAN",
+        "id": "maya"
+      },
+      "idempotencyKey": "sample:review",
+      "payload": {
+        "offerReimbursement": false,
+        "expectedRevision": 2,
+        "submissionVersion": 1,
+        "decision": "ACCEPT",
+        "rationale": "The sample export matches the filtered table, including quoted values.",
+        "criteriaResults": [
+          {
+            "criterion": "Only matching rows appear in the file.",
+            "outcome": "accept"
+          },
+          {
+            "criterion": "Column order matches the table.",
+            "outcome": "accept"
+          },
+          {
+            "criterion": "Commas and quotes survive the export.",
+            "outcome": "accept"
+          }
+        ],
+        "nextAction": "Maya can apply the patch.",
+        "reviewId": "cmxlboq1d000ftwm5nzepjsip",
+        "submissionId": "cmxlboq10000btwm5y1fquhcq",
+        "contentHash": "7a10d2e5f55bb6a62b08b91edfbd4cf5430f463bbd1abdc4c7395a0a924e5326"
+      },
+      "createdAt": "2026-12-13T04:07:26.164Z"
+    }
+  ],
+  "submissions": [
+    {
+      "version": 1,
+      "actor": {
+        "kind": "AGENT",
+        "id": "maya-agent"
+      },
+      "runtime": "coding-cli",
+      "provider": null,
+      "model": null,
+      "sessionId": null,
+      "summary": "Added a download button that exports the filtered table as CSV.",
+      "done": "Built the exporter and checked the output against the sample table.",
+      "notDone": "No changes were made to the project repository.",
+      "outputReferences": [
+        {
+          "uri": "repo://exports/csv.patch",
+          "label": "CSV patch",
+          "visibility": "shared"
+        }
+      ],
+      "evidenceReferences": [
+        {
+          "uri": "test://csv-export",
+          "label": "CSV export checks",
+          "visibility": "shared"
+        }
+      ],
+      "provenance": {
+        "source": "Synthetic example. Usage, checks and artifacts are illustrative."
+      },
+      "reportedMetrics": {
+        "inputTokens": 18240,
+        "outputTokens": 3860,
+        "elapsedSeconds": 754,
+        "turns": 6,
+        "cost": 1.84,
+        "currency": "USD",
+        "costBasis": "estimate",
+        "source": "Example usage report",
+        "checks": [
+          {
+            "name": "Only matching rows appear in the file.",
+            "outcome": "pass",
+            "evidence": "test://csv-export/1"
+          },
+          {
+            "name": "Column order matches the table.",
+            "outcome": "pass",
+            "evidence": "test://csv-export/2"
+          },
+          {
+            "name": "Commas and quotes survive the export.",
+            "outcome": "pass",
+            "evidence": "test://csv-export/3"
+          }
+        ]
+      },
+      "contentHash": "7a10d2e5f55bb6a62b08b91edfbd4cf5430f463bbd1abdc4c7395a0a924e5326",
+      "createdAt": "2026-12-13T04:07:26.149Z",
+      "review": {
+        "decision": "ACCEPT",
+        "rationale": "The sample export matches the filtered table, including quoted values.",
+        "criteriaResults": [
+          {
+            "criterion": "Only matching rows appear in the file.",
+            "outcome": "accept"
+          },
+          {
+            "criterion": "Column order matches the table.",
+            "outcome": "accept"
+          },
+          {
+            "criterion": "Commas and quotes survive the export.",
+            "outcome": "accept"
+          }
+        ],
+        "nextAction": "Maya can apply the patch.",
+        "reviewerUserId": "maya",
+        "createdAt": "2026-12-13T04:07:26.161Z"
+      }
+    }
+  ],
+  "nextAction": "Maya can apply the patch.",
+  "integrity": {
+    "algorithm": "sha256",
+    "note": "Content hashes detect accidental changes; the database and actor claims are not cryptographically attested."
+  }
+}

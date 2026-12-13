@@ -1,0 +1,12 @@
+{
+  "route": "subscription",
+  "totals": {
+    "tok": { "input": 500, "cache_write_5m": 20, "cache_write_1h": 15, "cache_read": 25, "output": 100 },
+    "usd": { "input": 0.05, "cache_write_5m": 0.10, "cache_write_1h": 0.15, "cache_read": 0.20, "output": 0.25 },
+    "calls": 4, "prompts": 2, "toolCalls": 3, "compactions": 1,
+    "unpricedCalls": 0, "laterCardCalls": 0
+  },
+  "subagents": { "files": 5, "calls": 99 },
+  "badLines": 0,
+  "tools": { "private-tool-example": { "results": 9 } }
+}

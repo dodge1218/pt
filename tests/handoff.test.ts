@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { prisma } from "../src/lib/prisma";
+import { fromGateLedger, reportedMetricsSchema } from "../src/lib/work-metrics";
 import { createWorkPacket, exportWorkReceipt, getWorkPacket, HandoffError, transitionWorkPacket } from "../src/lib/handoff";
 import { canAccessTicket } from "../src/lib/ticket-access";
 import { getProjectForViewerWithVisibleTickets } from "../src/lib/project-access";
@@ -456,4 +457,128 @@ test("maintainer workflow carries a GitHub PR reference through human handoff an
   assert.equal(receipt.packet.state, "PARTIALLY_ACCEPTED");
   assert.equal(receipt.packet.contextReferences[0].uri, "https://github.com/example/repo/pull/42");
   assert.equal(receipt.submissions[0].review.decision, "PARTIAL");
+});
+
+const reported = {
+  source: "Example provider statement", inputTokens: 1200, outputTokens: 320,
+  elapsedSeconds: 210, turns: 2, modelCalls: 5, toolCalls: 3,
+  cost: 1.84, costBasis: "reported", currency: "USD",
+  checks: [
+    { name: "Regression", outcome: "pass", evidence: "test://regression" },
+    { name: "Hosted deployment", outcome: "skipped" },
+  ],
+};
+
+test("usage and evaluation fields are bounded, attributed and never inferred", () => {
+  assert.deepEqual(reportedMetricsSchema.parse({}), {});
+  for (const invalid of [
+    { turns: 3 }, { ...reported, source: "   " }, { ...reported, turns: 1.1 },
+    { ...reported, elapsedSeconds: -1 }, { ...reported, cost: Infinity },
+    { ...reported, checks: [{ name: "x", outcome: "accepted" }] },
+    { ...reported, paymentStatus: "PAID" }, { ...reported, currency: undefined },
+  ]) assert.equal(reportedMetricsSchema.safeParse(invalid).success, false);
+});
+
+test("gate-ledger CLI import separates prompts from model calls and excludes private detail", async () => {
+  const fixture = "tests/fixtures/gate-ledger.json";
+  const ledger = JSON.parse(readFileSync(fixture, "utf8"));
+  assert.equal(fromGateLedger({ ...ledger, route: "api-batch" }).costBasis, "estimate");
+  for (const incomplete of [
+    { ...ledger, badLines: 1 },
+    { ...ledger, totals: { ...ledger.totals, unpricedCalls: 1 } },
+    { ...ledger, totals: { ...ledger.totals, laterCardCalls: 1 } },
+    { ...ledger, totals: { ...ledger.totals, usd: null } },
+  ]) assert.equal(fromGateLedger(incomplete).cost, undefined);
+  const packet = await createWorkPacket(ownerId, {
+    title: "Usage import", description: "Import aggregate counters only.",
+    goal: "Explain the estimate.", scope: "Main thread.", acceptanceCriteria: ["Show usage."],
+    bridgeId, recipient: { kind: "HUMAN", id: collaboratorId },
+  }, "test:ledger-create:" + suffix);
+  await transitionWorkPacket({
+    ticketId: packet.ticketId, actor: { kind: "HUMAN", id: collaboratorId },
+    command: "claim", idempotencyKey: "test:ledger-claim", input: { expectedRevision: 0 },
+  });
+  const env = { ...process.env, PROOFTICKET_AGENT_API_KEY: "", PROOFTICKET_LOCAL_OPERATOR_EMAIL: "collab-" + suffix + "@example.test" };
+  const run = (metrics: object) => execFileSync("npm", [
+    "run", "--silent", "proofticket:work", "--", "submit", "--ticket-id", packet.ticketId,
+    "--idempotency-key", "test:ledger-submit", "--gate-ledger", fixture,
+  ], { env, stdio: "pipe", input: JSON.stringify({
+    expectedRevision: 1, summary: "Reported.", done: "Checked.", notDone: "No rollout.",
+    reportedMetrics: metrics, evidenceReferences: [{ uri: "test://regression" }],
+  }) });
+  assert.throws(() => run({ costBasis: "reported" }), /only elapsedSeconds and checks/);
+  run({ elapsedSeconds: 70, checks: reported.checks });
+  const json = await exportWorkReceipt(packet.ticketId, owner);
+  assert.doesNotMatch(json, /private-tool-example|fixtures\/gate-ledger/);
+  assert.deepEqual(JSON.parse(json).submissions[0].reportedMetrics, {
+    inputTokens: 500, outputTokens: 100, cacheReadTokens: 25, cacheWrite5mTokens: 20,
+    cacheWrite1hTokens: 15, turns: 2, toolCalls: 3, modelCalls: 4, elapsedSeconds: 70,
+    cost: 0.75, costBasis: "subscription_equivalent", currency: "USD",
+    source: "gate-ledger main thread (subscription); self-reported checks, elapsedSeconds", checks: reported.checks,
+  });
+  const review = {
+    expectedRevision: 2, submissionVersion: 1, decision: "ACCEPT", rationale: "Reviewed.",
+    criteriaResults: [{ criterion: "Show usage.", outcome: "accept" }],
+  };
+  const decide = (offerReimbursement: boolean) => transitionWorkPacket({
+    ticketId: packet.ticketId, actor: owner, command: "review", idempotencyKey: "test:ledger-review",
+    input: { ...review, offerReimbursement },
+  });
+  await assert.rejects(decide(true), /reported USD/);
+  await decide(false);
+  assert.doesNotMatch(await exportWorkReceipt(packet.ticketId, owner), /"reimbursementOffer"/);
+});
+
+test("only the owner may record an explicit offer for accepted evidence from another contributor", async () => {
+  const collaborator = { kind: "HUMAN" as const, id: collaboratorId };
+  const review = {
+    expectedRevision: 2, submissionVersion: 1, decision: "ACCEPT", rationale: "Patch passes.",
+    criteriaResults: [{ criterion: "Patch works.", outcome: "accept" }], offerReimbursement: true,
+  };
+  for (const mode of ["no-evidence", "public", "same-user", "agent", "human"]) {
+    // The author is a member. The other contributor owns the bridge.
+    const actor = mode === "agent" ? agent : mode === "same-user" ? collaborator : owner;
+    const packet = await createWorkPacket(collaboratorId, {
+      title: "Patch the filter", description: "Turn a suggestion into a patch.",
+      goal: "Fix filtering.", scope: "One component.", acceptanceCriteria: ["Patch works."],
+      bridgeId, recipient: actor, visibility: mode === "public" ? "PUBLIC" : "PRIVATE",
+    }, "test:offer-create:" + mode + suffix);
+    const ticketId = packet.ticketId;
+    await transitionWorkPacket({
+      ticketId, actor, command: "claim", idempotencyKey: "test:offer-claim", input: { expectedRevision: 0 },
+    });
+    await transitionWorkPacket({
+      ticketId, actor, command: "submit", idempotencyKey: "test:offer-submit",
+      input: { expectedRevision: 1, summary: "Submitted.", done: "Patch.", notDone: "Deployment.",
+        reportedMetrics: reported, evidenceReferences: mode === "no-evidence" ? [] : [{ uri: "test://regression" }] },
+    });
+    const decide = (reviewer = collaborator, input: object = review) => transitionWorkPacket({
+      ticketId, actor: reviewer, command: "review", idempotencyKey: "test:offer-review", input,
+    });
+    if (mode === "no-evidence" || mode === "public" || mode === "same-user") {
+      await assert.rejects(decide(), /require/);
+      assert.equal((await getWorkPacket(ticketId, collaborator)).revision, 2);
+      continue;
+    }
+    await assert.rejects(decide(owner), /Only the ticket owner/);
+    await assert.rejects(decide(collaborator, { ...review, decision: "ESCALATE" }), /require acceptance/);
+    await assert.rejects(decide(collaborator, { ...review, reimbursementOffer: { amount: 200 } }), /Invalid command/);
+    await decide();
+    assert.equal((await decide()).idempotent, true);
+    const json = await exportWorkReceipt(ticketId, collaborator);
+    const receipt = JSON.parse(json);
+    const reviews = receipt.events.filter((e: { type: string }) => e.type === "REVIEWED");
+    assert.equal(reviews.length, 1);
+    assert.deepEqual(reviews[0].payload.reimbursementOffer, { amount: 1.84, currency: "USD", recipientUserId: ownerId });
+    assert.equal(reviews[0].payload.contentHash, receipt.submissions[0].contentHash);
+    assert.deepEqual(receipt.submissions[0].reportedMetrics, reported);
+    assert.equal(await exportWorkReceipt(ticketId, collaborator), json);
+    const ajv = new Ajv2020({ strict: false });
+    addFormats(ajv);
+    ajv.addSchema(JSON.parse(readFileSync("schemas/work-packet-v1.schema.json", "utf8")));
+    const validate = ajv.compile(JSON.parse(readFileSync("schemas/work-receipt-v1.schema.json", "utf8")));
+    assert.equal(validate(receipt), true, JSON.stringify(validate.errors));
+    reviews[0].payload.decision = "REJECT";
+    assert.equal(validate(receipt), false);
+  }
 });

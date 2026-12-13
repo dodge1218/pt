@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { HandoffEventType, HandoffState, WorkActorKind, WorkReviewDecision } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "./prisma";
+import { eligibleReimbursement, reportedMetricsSchema } from "./work-metrics";
 import { redactRecord } from "./redact";
 
 export type WorkActor =
@@ -70,15 +71,10 @@ const commandSchemas = {
     outputReferences: z.array(referenceSchema).max(50).default([]),
     evidenceReferences: z.array(referenceSchema).max(100).default([]),
     provenance: z.record(z.string(), z.unknown()).default({}),
-    reportedMetrics: z.object({
-      inputTokens: z.number().int().nonnegative().optional(),
-      outputTokens: z.number().int().nonnegative().optional(),
-      cost: z.number().nonnegative().optional(),
-      currency: z.string().length(3).optional(),
-      source: z.string().max(200).optional(),
-    }).strict().default({}),
+    reportedMetrics: reportedMetricsSchema.default({}),
   }).strict(),
   review: z.object({
+    offerReimbursement: z.boolean().optional(),
     expectedRevision: z.number().int().nonnegative(),
     submissionVersion: z.number().int().positive(),
     decision: z.enum(["ACCEPT", "PARTIAL", "REQUEST_CHANGES", "REJECT", "ESCALATE"]),
@@ -320,6 +316,34 @@ export async function transitionWorkPacket(params: {
           if (input.decision === "REQUEST_CHANGES" && !submittedCriteria.some((result) => result.outcome === "change")) {
             throw new HandoffError("Requesting changes requires at least one criterion marked change");
           }
+          // Derive both amount and beneficiary from the reviewed version.
+          // A bridge reviewer can accept work but cannot offer the owner's funds.
+          let reimbursementOffer;
+          if (input.offerReimbursement) {
+            if (params.actor.id !== packet.ticket.authorId) {
+              throw new HandoffError("Only the ticket owner can offer reimbursement", 403);
+            }
+            if (input.decision !== "ACCEPT" || packet.ticket.visibility !== "PRIVATE") {
+              throw new HandoffError("Offers require acceptance of a private submission");
+            }
+            const metrics = reportedMetricsSchema.safeParse(parseJson(submission.reportedMetrics));
+            const evidence = z.array(referenceSchema).safeParse(parseJson(submission.evidenceReferences));
+            const evidenceCount = evidence.data?.filter((ref) => ref.uri.trim() && ref.uri !== "[REDACTED]").length ?? 0;
+            const amount = metrics.success && eligibleReimbursement(metrics.data, evidenceCount);
+            if (!amount) {
+              throw new HandoffError("Offers require a reported USD token cost, source, token count and evidence");
+            }
+            const recipientUserId = submission.actorKind === "HUMAN"
+              ? submission.actorId
+              : submission.actorKind === "AGENT"
+                ? (await tx.agentProxy.findUnique({ where: { id: submission.actorId }, select: { ownerId: true } }))?.ownerId
+                : null;
+            if (!recipientUserId || recipientUserId === params.actor.id) {
+              throw new HandoffError("Offers require another contributor");
+            }
+            await assertUserInScope(tx, packet.ticket, recipientUserId);
+            reimbursementOffer = { amount, currency: "USD", recipientUserId };
+          }
           const stateByDecision: Record<string, HandoffState> = {
             ACCEPT: "ACCEPTED",
             PARTIAL: "PARTIALLY_ACCEPTED",
@@ -340,7 +364,13 @@ export async function transitionWorkPacket(params: {
               idempotencyKey: params.idempotencyKey,
             },
           });
-          payload = { ...input, reviewId: review.id, submissionId: submission.id, contentHash: submission.contentHash };
+          payload = {
+            ...input,
+            reviewId: review.id,
+            submissionId: submission.id,
+            contentHash: submission.contentHash,
+            ...(reimbursementOffer ? { reimbursementOffer } : {}),
+          };
           update.nextAction = input.nextAction || decisionNextAction(input.decision);
           if (nextState === "ACCEPTED") {
             await tx.ticket.update({ where: { id: packet.ticketId }, data: { status: "RESOLVED" } });

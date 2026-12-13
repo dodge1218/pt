@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { loadLocalEnv } from "./lib/env.mjs";
+import { fromGateLedger } from "../src/lib/work-metrics";
 import type { WorkActor } from "../src/lib/handoff";
 
 let prisma: (typeof import("../src/lib/prisma"))["prisma"];
@@ -19,6 +20,9 @@ async function main() {
   const allowedCommands = new Set(["create", "inspect", "export", "claim", "clarify", "answer", "handoff", "submit", "review", "abandon"]);
   if (typeof args.command !== "string" || !allowedCommands.has(args.command)) {
     throw new handoff.HandoffError("Unknown work-packet command");
+  }
+  if ("gate-ledger" in args && args.command !== "submit") {
+    throw new handoff.HandoffError("--gate-ledger is only available for submit");
   }
   const actor = await resolveActor(args);
   if (args.command === "create") {
@@ -78,6 +82,29 @@ function parseArgs(values: string[]) {
 }
 
 function readInput(args: Record<string, string | boolean>) {
+  const input = readCommand(args);
+  if (!("gate-ledger" in args)) return input;
+  const file = required(args, "gate-ledger");
+  const metrics = input?.reportedMetrics ?? {};
+  if (!input || typeof input !== "object" || Array.isArray(input) ||
+      typeof metrics !== "object" || Array.isArray(metrics) ||
+      Object.keys(metrics).some((key) => !["elapsedSeconds", "checks"].includes(key))) {
+    throw new handoff.HandoffError("With --gate-ledger, only elapsedSeconds and checks can be added to reportedMetrics");
+  }
+  try {
+    const aggregate = JSON.parse(readFileSync(file, "utf8"));
+    const imported = fromGateLedger(aggregate);
+    const supplemental = Object.keys(metrics).sort();
+    const source = supplemental.length
+      ? imported.source + "; self-reported " + supplemental.join(", ")
+      : imported.source;
+    return { ...input, reportedMetrics: { ...metrics, ...imported, source } };
+  } catch {
+    throw new handoff.HandoffError("Could not read a gate-ledger --json summary. Use an aggregate JSON file, never a transcript.");
+  }
+}
+
+function readCommand(args: Record<string, string | boolean>) {
   const inputPath = args["input-file"];
   if (typeof inputPath === "string") return JSON.parse(readFileSync(inputPath, "utf8"));
   const inputText = readFileSync(0, "utf8");
@@ -137,6 +164,8 @@ function printHelp() {
     "Human CLI actions require PROOFTICKET_LOCAL_OPERATOR_EMAIL and a local SQLite/loopback Postgres database.",
     "Agent actions require PROOFTICKET_AGENT_API_KEY for an enabled agent.",
     "Pass command JSON with --input-file FILE (or stdin) and --ticket-id ID for existing packets.",
+    "On submit, --gate-ledger FILE imports a gate-ledger --json summary. Only elapsedSeconds and checks may supplement it.",
+    "On review, the ticket owner may set offerReimbursement: true for a qualifying private acceptance. No payment is sent.",
     "Every create and state transition requires a stable --idempotency-key. Inspect before using expectedRevision.",
     "",
     "Example:",
