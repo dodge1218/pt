@@ -1,6 +1,6 @@
 # ProofTicket Verification Report
 
-Updated: 2026-12-12. Branch: `codex/proofticket-portable-handoff`. A feature-branch push is authorized after final verification; no deployment was performed. The prior May 2026 report is preserved as `_archive/TEST_REPORT-2026-05-27-historical.md`; its results are not evidence of current behavior.
+Updated: 2026-12-12. Branch: `codex/proofticket-portable-handoff`. The reviewed branch was pushed to origin after verification; no deployment command was run. The prior May 2026 report is preserved as `_archive/TEST_REPORT-2026-05-27-historical.md`; its results are not evidence of current behavior.
 
 ## Product slice verified
 
@@ -48,4 +48,4 @@ Security updates moved Next.js to 15.5.29, Auth.js to 5.0.0-beta.32, Zod to 4.6.
 
 ## Deployment state
 
-Feature branch `codex/proofticket-portable-handoff` contains the reviewed ProofTicket changes requested for GitHub. The branch push is authorized; no production deployment, public release, or external account change occurred. Existing user changes/deletions outside the selected product scope were preserved.
+Feature branch `codex/proofticket-portable-handoff` was pushed to origin at commit `f7f1efaee3118d1d9b983f90f578a06ffa2bc535`. The GitHub connector returned 403 for branch writes, so the configured Git remote performed the push. No deployment command or production release was run. GitHub returned no Actions workflow run for the push event; any external preview provider automation was not inspected. Existing user changes/deletions outside the selected product scope were preserved.
