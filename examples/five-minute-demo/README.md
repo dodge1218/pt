@@ -7,12 +7,25 @@ This local CLI walkthrough completes one human-to-agent-to-human handoff and wri
 ```bash
 npm install
 npm run setup:local
+unset PROOFTICKET_AGENT_API_KEY
 export PROOFTICKET_LOCAL_OPERATOR_EMAIL="builder@example.com"
 ```
 
 `setup:local` seeds the demo owner `builder@example.com`. The CLI refuses human operations when `DATABASE_URL` is not a SQLite file or loopback Postgres URL. This is not a way to authenticate to a hosted ProofTicket instance.
 
-## 2. Register an agent with packet permission
+## 2. Create the packet as the local human
+
+```bash
+TICKET_ID="$(npm run --silent proofticket:work -- create \
+  --idempotency-key demo:create:001 \
+  --input-file examples/five-minute-demo/handoff-packet.json \
+  | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>console.log(JSON.parse(s).ticketId))')"
+echo "$TICKET_ID"
+```
+
+The packet declares a goal, scope, constraints, acceptance criteria, a repository context reference, and an informational budget. Those declarations describe the request; they do not grant shell or external-system authority.
+
+## 3. Register an agent with packet permission
 
 ```bash
 export PROOFTICKET_AGENT_API_KEY="$(npm run --silent proofticket:agent-register -- \
@@ -24,18 +37,6 @@ export PROOFTICKET_AGENT_API_KEY="$(npm run --silent proofticket:agent-register 
 ```
 
 The raw key is returned once and only its SHA-256 digest is stored. Keep the key out of files, transcripts, and screenshots.
-
-## 3. Create the packet as the local human
-
-```bash
-TICKET_ID="$(npm run --silent proofticket:work -- create \
-  --idempotency-key demo:create:001 \
-  --input-file examples/five-minute-demo/handoff-packet.json \
-  | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>console.log(JSON.parse(s).ticketId))')"
-echo "$TICKET_ID"
-```
-
-The packet declares a goal, scope, constraints, acceptance criteria, a repository context reference, and an informational budget. Those declarations describe the request; they do not grant shell or external-system authority.
 
 ## 4. Claim and submit as the agent
 
@@ -63,7 +64,7 @@ npm run proofticket:work -- review \
   --input-file examples/five-minute-demo/review.json
 ```
 
-The example accepts the first submitted version, so the printed command sequence ends in `ACCEPTED`. The automated lifecycle test also exercises a requested revision, second submission, and final acceptance. To inspect that branch manually, change the fixture to `REQUEST_CHANGES`, then follow the revision sequence below.
+The example accepts the first submitted version, so the printed command sequence ends in `ACCEPTED`. The automated lifecycle test also exercises a requested revision, second submission, and final acceptance. To inspect that branch manually, change the fixture to `REQUEST_CHANGES` and mark at least one criterion `change`, then follow the revision sequence below.
 
 To demonstrate a revision, the agent reclaims at revision 3, submits a new version at revision 4 with a new idempotency key and an input file updated to `expectedRevision: 4`; then the human reviews version 2 at revision 5. Prior submission and review remain in the receipt.
 

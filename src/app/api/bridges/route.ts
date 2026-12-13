@@ -42,7 +42,7 @@ export async function GET() {
           user: users.find((u) => u.id === m.userId),
         })),
       };
-    })
+    }),
   );
 
   return NextResponse.json(bridgesWithUsers);
@@ -72,8 +72,32 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const data = createBridgeSchema.parse(body);
 
-    // Ensure all members exist and are friends
-    const allMemberIds = [session.user!.id, ...data.memberIds.filter((id) => id !== session.user!.id)];
+    const ownerId = session.user.id;
+    const invited = [...new Set(data.memberIds.filter((id) => id !== ownerId))];
+    if (invited.length) {
+      const friends = await prisma.friendship.findMany({
+        where: {
+          status: "ACCEPTED",
+          OR: [
+            { requesterId: ownerId, receiverId: { in: invited } },
+            { receiverId: ownerId, requesterId: { in: invited } },
+          ],
+        },
+        select: { requesterId: true, receiverId: true },
+      });
+      const accepted = new Set(
+        friends.map((f) =>
+          f.requesterId === ownerId ? f.receiverId : f.requesterId,
+        ),
+      );
+      if (invited.some((id) => !accepted.has(id))) {
+        return NextResponse.json(
+          { error: "Bridge members must be accepted friends" },
+          { status: 403 },
+        );
+      }
+    }
+    const allMemberIds = [ownerId, ...invited];
 
     const bridge = await prisma.bridge.create({
       data: {
@@ -102,8 +126,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(bridge, { status: 201 });
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: "Validation failed", details: e.issues }, { status: 400 });
+      return NextResponse.json(
+        { error: "Validation failed", details: e.issues },
+        { status: 400 },
+      );
     }
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 },
+    );
   }
 }

@@ -1,12 +1,126 @@
+import example from "@/lib/sample-ticket.json";
 import Link from "next/link";
-const steps=[["01","Define the work","Goal, scope, constraints, references and allowed authority travel with the task."],["02","Make the handoff","A person or agent claims, clarifies or transfers the packet."],["03","Return evidence","Submit a version with done, not done and inspectable references."],["04","Review what happened","A human records a decision against that version and names the next action."]];
-export default function LandingPage(){return <div className="proof-site"><header className="site-nav"><Link className="wordmark" href="/"><span className="mark">P</span>ProofTicket</Link><nav><Link href="/demo">Sample handoff</Link><a href="#how">How it works</a><Link className="nav-signin" href="/login">Sign in ↗</Link></nav></header><main><section className="site-hero"><div className="hero-copy"><p className="eyebrow">PORTABLE WORK · REVIEWABLE RECEIPTS</p><h1>Carry the work.<br/><em>Keep the proof.</em></h1><p className="hero-intro">A bounded handoff for people and coding agents. Assignment, evidence and human decision stay together after the session ends.</p><div className="hero-actions"><Link className="button-primary" href="/demo">Explore the sample handoff →</Link><Link className="text-link" href="#quickstart">Run the local CLI demo ↓</Link></div><p className="hero-proof">Local-first · versioned submissions · human review</p></div><div className="hero-art"><div className="artifact-top">PACKET / PT-014 <span>SYNTHETIC EXAMPLE</span></div><article className="packet-card"><div className="packet-meta">GOAL <span>WORKING TREE</span></div><h2>Close private response access gap</h2><p>Ensure only owners and authorized bridge members can read private responses.</p><hr/><div className="packet-meta">ACCEPTANCE <span>3 CRITERIA</span></div><ol className="criteria"><li>Anonymous request is denied</li><li>Non-member cannot read</li><li>Owner and member access works</li></ol><div className="packet-footer">AUTHORITY <b>READ · PROPOSE</b><span className="state-pill">READY</span></div></article><article className="submission-card"><div className="submission-head">SUBMISSION / V1 <span>CODING CLI</span></div><p>Added an owner and bridge-membership check before listing responses.</p><div className="evidence-link">↗ test://private-response-access <span>EVIDENCE</span></div></article><div className="receipt-stamp">✓ <b>ACCEPTED</b><small> REVIEWED AGAINST V1</small></div><p className="artifact-caption">Assignment → execution → evidence → decision</p></div></section><section className="audience-strip"><div><small>START SOLO</small><b>Local CLI path</b><p>Documented SQLite demo; no hosted account needed.</p></div><div><small>TRY WITH A TEAM</small><b>Bridge collaboration</b><p>Constrained prototype, not hosted team isolation.</p></div><div><small>CARRY FORWARD</small><b>Portable receipt</b><p>JSON links assignment, submission, review and next action.</p></div></section><section id="how" className="steps-section"><p className="eyebrow">A HANDOFF THAT SURVIVES THE SESSION</p><h2>One record. A clear next move.</h2><div className="step-grid">{steps.map(([n,t,d])=><article className="step" key={n}><span>{n}</span><h3>{t}</h3><p>{d}</p></article>)}</div></section><section id="quickstart" className="quickstart-section"><div><p className="eyebrow">FIVE MINUTES · LOCAL DATABASE</p><h2>See the full loop<br/>from your terminal.</h2><p>Run the example against SQLite. Create, claim, submit, review, then export a receipt—without a browser cookie.</p><Link className="text-link" href="/demo">Inspect the example first →</Link></div><div className="code-panel"><p>TERMINAL <span>EXAMPLE WORKFLOW</span></p><pre>{`npm install
-npm run setup:local
-export PROOFTICKET_LOCAL_OPERATOR_EMAIL=builder@example.com
-export PROOFTICKET_AGENT_API_KEY="$(npm run --silent proofticket:agent-register -- --owner-email builder@example.com --name 'Demo Agent' --work-packets --json | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>console.log(JSON.parse(s).apiKey))')"
-TICKET_ID="$(npm run --silent proofticket:work -- create --idempotency-key demo:create:001 --input-file examples/five-minute-demo/handoff-packet.json | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>console.log(JSON.parse(s).ticketId))')"
-npm run proofticket:work -- claim --ticket-id "$TICKET_ID" --idempotency-key demo:claim:001 --input-file examples/five-minute-demo/claim.json
-npm run proofticket:work -- submit --ticket-id "$TICKET_ID" --idempotency-key demo:submit:001 --input-file examples/five-minute-demo/submission.json
-unset PROOFTICKET_AGENT_API_KEY
-npm run proofticket:work -- review --ticket-id "$TICKET_ID" --idempotency-key demo:review:001 --input-file examples/five-minute-demo/review.json
-npm run proofticket:work -- export --ticket-id "$TICKET_ID" --output "$TICKET_ID-receipt.json"`}</pre></div></section><aside className="limits-note"><b>Prototype, with boundaries stated.</b> ProofTicket records handoffs and evidence; it does not run agents or enforce runtime permissions. Solo local workflow is tested. Bridge collaboration is limited; hosted tenant isolation and enterprise controls are not implemented.</aside></main><footer className="site-footer"><Link className="wordmark" href="/"><span className="mark">P</span>ProofTicket</Link><span>Work that can be picked up. Evidence that can be checked.</span><Link href="/login">Sign in ↗</Link></footer></div>}
+import { ArrowRight, Terminal, Check, ArrowUpRight } from "lucide-react";
+import { SiteHeader, SiteFooter, guide } from "@/components/site-shell";
+import { PublicHandoffDemo } from "@/components/public-handoff-demo";
+import { Setup } from "@/components/setup";
+
+function SampleReceipt() {
+  const { reportedMetrics: usage, version } = example.submissions[0];
+  const time = usage.elapsedSeconds;
+  return (
+    <Link href="/demo/receipt" className="pt-art">
+      <div className="pt-postcard" aria-hidden="true" />
+      <div className="pt-slip">
+        <div className="pt-stock">
+          <div className="pt-serial">
+            <strong>
+              <img src="/icon.svg" alt="" width="26" height="26" />
+              ProofTicket
+            </strong>
+            <span>PT–014</span>
+          </div>
+          <h2>{example.ticket.title}</h2>
+          <div className="pt-builder">
+            Sam → Maya <span>v{version}</span>
+          </div>
+          <dl>
+            <div>
+              <dt>Input / output tokens</dt>
+              <dd>
+                {usage.inputTokens.toLocaleString("en-US")} /{" "}
+                {usage.outputTokens.toLocaleString("en-US")}
+              </dd>
+            </div>
+            <div>
+              <dt>Elapsed time</dt>
+              <dd>
+                {Math.floor(time / 60)}m {time % 60}s
+              </dd>
+            </div>
+            <div>
+              <dt>Turns</dt>
+              <dd>{usage.turns}</dd>
+            </div>
+            <div>
+              <dt>Checks</dt>
+              <dd>
+                {usage.checks.filter((c) => c.outcome === "pass").length} of{" "}
+                {usage.checks.length} passed
+              </dd>
+            </div>
+            <div className="pt-total">
+              <dt>Reported cost</dt>
+              <dd>${usage.cost.toFixed(2)}</dd>
+            </div>
+          </dl>
+          <div className="pt-approved">
+            <Check size={17} strokeWidth={2.6} /> Accepted · reimbursement
+            offered
+          </div>
+          <div className="pt-barcode" aria-hidden="true" />
+          <div className="pt-serial">
+            <span>Sample receipt</span>
+            <span>Inspect ↗</span>
+          </div>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+export default function LandingPage() {
+  return (
+    <div className="pt-site">
+      <SiteHeader />
+      <main>
+        <section className="pt-hero pt-width">
+          <div className="pt-intro">
+            <h1>
+              They suggested it.
+              <br />
+              Let them build it<span>.</span>
+            </h1>
+            <p>
+              Give a friend a ticket for the feature they keep suggesting. They
+              send back a patch or prototype with a work receipt. Review it and
+              offer to cover their token costs.
+            </p>
+            <div className="pt-actions">
+              <Link className="pt-btn" href="/demo">
+                See how it works <ArrowRight size={18} />
+              </Link>
+              <a className="pt-btn pt-light" href="#local">
+                <Terminal size={18} />
+                Run locally
+              </a>
+            </div>
+            <p className="pt-note">
+              No repo invite required. You decide what lands.
+            </p>
+          </div>
+          <SampleReceipt />
+        </section>
+        <section id="example" className="pt-band">
+          <div className="pt-width">
+            <PublicHandoffDemo />
+          </div>
+        </section>
+        <section className="pt-local pt-width" id="local">
+          <div>
+            <h2>Try it on your machine</h2>
+            <p>
+              Run the example from the project folder. Two sample users complete
+              a ticket in a temporary SQLite database. You get a JSON receipt.
+            </p>
+            <a className="pt-link" href={guide}>
+              Set up your own agent <ArrowUpRight size={16} />
+            </a>
+          </div>
+          <Setup />
+        </section>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}

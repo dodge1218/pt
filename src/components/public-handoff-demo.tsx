@@ -1,9 +1,267 @@
 "use client";
-import {useMemo,useState} from "react";
-const packet={schemaVersion:1,ticketId:"demo-private-response-access",title:"Add a failing regression test for private response access",goal:"Ensure only ticket owners and authorized bridge members can read private responses and comments.",scope:"Inspect the response API route and access policy. Keep the change limited to private-ticket reads.",constraints:["Do not change public-ticket behavior.","Do not fetch external URLs.","Do not include session transcripts."],acceptanceCriteria:["An unauthenticated request cannot read private responses.","A signed-in non-member receives a forbidden or not-found response.","The owner and authorized bridge members can read responses."],allowedAuthority:["read","propose"],visibility:"PRIVATE"};
-const submission={version:1,runtime:"coding-cli",summary:"Added an owner and bridge-membership check before listing responses.",done:"The response GET now checks the parent ticket and returns no private content to unauthenticated and non-member requests.",notDone:"No production database migration was applied. No live hosted route was exercised.",evidenceReferences:[{uri:"test://private-response-access",label:"Authorization regression",summary:"Owner/member/non-member cases against the local test database."}],outputReferences:[{uri:"repo://src/app/api/tickets/[id]/responses/route.ts",label:"Changed route"}],contentHash:"sha256:example-hash-not-a-cryptographic-claim"};
-const review={reviewer:"Example human reviewer",decision:"ACCEPT",submissionVersion:1,rationale:"The submitted work and evidence satisfy the acceptance criteria.",criteriaResults:[{criterion:"Anonymous requests cannot read private responses.",outcome:"accept"},{criterion:"Non-members cannot read private responses.",outcome:"accept"},{criterion:"Owner and member access remains available.",outcome:"accept"}],nextAction:"Close the handoff and retain the receipt with the change."};
-const steps=["Packet","Claim","Submission","Review","Receipt"];
-export function PublicHandoffDemo(){const [step,setStep]=useState(0);const [scenario,setScenario]=useState<"solo"|"bridge">("solo");const activePacket=scenario==="solo"?packet:{...packet,ticketId:"demo-bridge-private-response",title:"Hand off private response access review",recipient:{kind:"HUMAN",id:"example-bridge-collaborator"}};const actorLabel=scenario==="solo"?"Example coding agent":"Example bridge collaborator";const activeSubmission={...submission,runtime:scenario==="solo"?"coding-cli":"bridge collaborator"};const receipt=useMemo(()=>({schemaVersion:1,kind:"proofticket.work-receipt",packet:activePacket,claim:{actor:actorLabel,claimedAt:"2026-12-12T14:20:00Z"},submissions:[activeSubmission],review,nextAction:review.nextAction,provenanceNote:"Synthetic walkthrough data. No external session, repository, or human review is represented."}),[activePacket,actorLabel,activeSubmission]);const json=useMemo(()=>JSON.stringify(receipt,null,2),[receipt]);function download(){const url=URL.createObjectURL(new Blob([json],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="proofticket-synthetic-receipt.json";a.click();URL.revokeObjectURL(url)}
-const titles=["Assignment, before execution","An actor accepts the scope","A version comes back with evidence","A person decides against that version","The outcome is ready to carry forward"];const notes=["The packet states the goal, boundaries, criteria and permitted authority before work starts.","Claiming records an actor and begins work. This demo does not launch a runtime session.","The submitter reports what changed and what remains, with references a reviewer can inspect.","Review is linked to submission version 1 and records criterion outcomes plus a next action.","The JSON bundle carries the work record forward. The example hash and reviewer are illustrative."];
-return <section className="demo-workspace" aria-label="Interactive sample work handoff"><div className="scenario-toggle" role="group" aria-label="Choose a handoff example"><button type="button" aria-pressed={scenario==="solo"} onClick={()=>{setScenario("solo");setStep(0)}}>Solo · local CLI</button><button type="button" aria-pressed={scenario==="bridge"} onClick={()=>{setScenario("bridge");setStep(0)}}>Bridge · collaborator</button></div>{scenario==="bridge"&&<p className="scenario-limit">Constrained local collaboration prototype. This example does not represent hosted team isolation.</p>}<div className="demo-stepper" role="group" aria-label="Choose a handoff stage">{steps.map((label,i)=><button key={label} type="button" onClick={()=>setStep(i)} aria-current={step===i?"step":undefined} className={step===i?"active":""}><span>{String(i+1).padStart(2,"0")}</span>{label}</button>)}</div><div className="demo-content"><article className="demo-record"><div className="demo-record-head"><span>{step===4?"PORTABLE RECEIPT":"WORK PACKET · PT-DEMO-014"}</span><span className="synthetic-pill">SYNTHETIC</span></div>{step===4?<><h2>Work receipt</h2><p className="demo-lede">Assignment, actor, version, evidence, decision and next action in one export.</p><div className="receipt-summary"><span className="receipt-check">✓</span><div><b>ACCEPTED · VERSION 1</b><small>Reviewer rationale recorded</small></div></div><button className="button-primary download-button" onClick={download}>Download JSON receipt ↓</button></>:<><p className="field-kicker">GOAL</p><h2>{activePacket.title}</h2>{scenario==="bridge"&&<p className="assigned-example">RECIPIENT · EXAMPLE BRIDGE COLLABORATOR</p>}<p className="demo-lede">{activePacket.goal}</p><div className="demo-fields"><div><span>SCOPE</span><p>{activePacket.scope}</p></div><div><span>CONSTRAINTS</span><ul>{activePacket.constraints.map(x=><li key={x}>{x}</li>)}</ul></div><div><span>ALLOWED AUTHORITY</span><p>{activePacket.allowedAuthority.join(" · ")}</p></div><div><span>ACCEPTANCE CRITERIA</span><ol>{activePacket.acceptanceCriteria.map(x=><li key={x}>{x}</li>)}</ol></div></div></>}</article><aside className="demo-side"><div className="stage-note"><span className="stage-index">{String(step+1).padStart(2,"0")} / 05</span><h3>{titles[step]}</h3><p>{notes[step]}</p></div><div className="actor-chain"><span>HANDOFF RECORD</span><div className="done">01 <b>Packet created</b></div><div className={step>=1?"done":""}>02 <b>{step>=1?"Claimed · "+actorLabel:"Waiting for claim"}</b></div><div className={step>=2?"done":""}>03 <b>{step>=2?"Submission · version 1":"Waiting for submission"}</b></div><div className={step>=3?"done":""}>04 <b>{step>=3?"Human review · accepted":"Waiting for review"}</b></div></div>{step===2&&<div className="submission-detail"><span>SUBMISSION V1 · {scenario==="solo"?"CODING CLI":"BRIDGE COLLABORATOR"}</span><p>{submission.summary}</p><p><b>Done:</b> {submission.done}</p><p><b>Not done:</b> {submission.notDone}</p><p id="evidence">↗ {submission.evidenceReferences[0].uri}</p></div>}{step===3&&<div className="submission-detail review-detail"><span>REVIEW · VERSION 1</span><p className="review-decision">✓ {review.decision}</p><p>{review.rationale}</p><ul>{review.criteriaResults.map(x=><li key={x.criterion}>✓ {x.criterion}</li>)}</ul></div>}</aside></div><div className="demo-controls"><button type="button" onClick={()=>setStep(s=>Math.max(0,s-1))} disabled={step===0}>← Previous</button><div aria-live="polite">Stage {step+1} of 5: {steps[step]}</div><button type="button" className="next-stage" onClick={()=>setStep(s=>Math.min(4,s+1))} disabled={step===4}>{step===3?"View receipt":"Next stage"} →</button></div>{step===4&&<details className="receipt-json"><summary>Inspect the complete receipt JSON</summary><pre>{json}</pre></details>}<p className="demo-disclaimer">Fixed synthetic data only. No code was run, tests passed, or real reviewer accepted work. The bridge example is a constrained prototype, not a hosted team workspace.</p></section>}
+
+import { useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Users,
+  Terminal,
+  Check,
+  Download,
+  FileDiff,
+  ReceiptText,
+  MessageSquare,
+  ClipboardList,
+  ClipboardCheck,
+} from "lucide-react";
+import friend from "@/lib/sample-ticket.json";
+import solo from "@/lib/sample-agent.json";
+
+const stages = [
+  { name: "Idea", icon: MessageSquare },
+  { name: "Ticket", icon: ClipboardList },
+  { name: "Build", icon: FileDiff },
+  { name: "Review", icon: ClipboardCheck },
+  { name: "Receipt", icon: ReceiptText },
+];
+
+export function PublicHandoffDemo({
+  standalone = false,
+  initialStep = 0,
+}: {
+  standalone?: boolean;
+  initialStep?: number;
+}) {
+  const [agent, setAgent] = useState(false);
+  const [step, setStep] = useState(initialStep);
+  const receipt = agent ? solo : friend;
+  const { packet, ticket } = receipt;
+  const sub = receipt.submissions[0];
+  const { review, reportedMetrics: usage } = sub;
+  const json = JSON.stringify(receipt, null, 2) + "\n";
+  const Heading = standalone ? "h1" : "h2";
+  const StepHeading = standalone ? "h2" : "h3";
+  const actor = agent ? "Maya’s agent" : "Sam";
+  const offer = friend.events.find((e) => e.type === "REVIEWED")?.payload
+    .reimbursementOffer;
+  const titles = [
+    "“" + ticket.description + "”",
+    ticket.title,
+    actor + " submits v1",
+    "Maya accepts v1",
+    "Work receipt",
+  ];
+  return (
+    <>
+      <div className="pt-showcase">
+        <div>
+          <Heading>From suggestion to receipt</Heading>
+          <p>Explore a sample ticket with fictional data.</p>
+        </div>
+        <div className="pt-switch" role="group" aria-label="Contributor">
+          <button onClick={() => setAgent(false)} aria-pressed={!agent}>
+            <Users size={16} />
+            With a friend
+          </button>
+          <button onClick={() => setAgent(true)} aria-pressed={agent}>
+            <Terminal size={16} />
+            My agent
+          </button>
+        </div>
+      </div>
+      <div className="pt-example">
+        <div className="pt-path" role="group" aria-label="Handoff steps">
+          {stages.map(({ name, icon: Icon }, i) => (
+            <button
+              key={name}
+              onClick={() => setStep(i)}
+              aria-current={step === i ? "step" : undefined}
+            >
+              <Icon size={18} />
+              {name}
+            </button>
+          ))}
+        </div>
+        <article className="pt-scene" aria-live="polite">
+          <div>
+            <span className="pt-eyeline">
+              {agent ? "Local agent" : "Private bridge"} / {stages[step].name}
+            </span>
+            <StepHeading>{titles[step]}</StepHeading>
+            {step === 0 && (
+              <p>
+                {agent
+                  ? "Maya gives her coding agent a sample table and asks for a patch she can review."
+                  : "Sam has an idea for Maya’s app. She asks Sam to build a small example against a sample table. Her repository stays private."}
+              </p>
+            )}
+            {step === 1 && (
+              <>
+                <p>
+                  {actor} claims the ticket. {packet.scope}
+                </p>
+                <p>{packet.constraints.join(" ")}</p>
+                <p>Allowed to {packet.allowedAuthority.join(" and ")}.</p>
+              </>
+            )}
+            {step === 2 && (
+              <>
+                <p>
+                  {sub.summary} {sub.notDone}
+                </p>
+                <p>
+                  Output <code>{sub.outputReferences[0].uri}</code>
+                </p>
+                <p>
+                  Evidence <code>{sub.evidenceReferences[0].uri}</code>
+                </p>
+              </>
+            )}
+            {step === 3 && (
+              <>
+                <p>{review.rationale}</p>
+                <p>{receipt.nextAction}</p>
+              </>
+            )}
+            {step === 4 && (
+              <>
+                <p>
+                  {receipt.nextAction} ProofTicket records offers. Payment
+                  happens separately.
+                </p>
+                <a
+                  className="pt-btn"
+                  href={
+                    "data:application/json;charset=utf-8," +
+                    encodeURIComponent(json)
+                  }
+                  download={
+                    agent ? "agent-receipt.json" : "friend-receipt.json"
+                  }
+                >
+                  <Download size={16} />
+                  Download JSON
+                </a>
+              </>
+            )}
+          </div>
+          <div className="pt-facts">
+            {step === 0 && (
+              <dl>
+                <div>
+                  <dt>Project owner</dt>
+                  <dd>Maya</dd>
+                </div>
+                <div>
+                  <dt>Builder</dt>
+                  <dd>{actor}</dd>
+                </div>
+                <div>
+                  <dt>Shared context</dt>
+                  <dd>Sample table</dd>
+                </div>
+                <div>
+                  <dt>Requested output</dt>
+                  <dd>Patch + test report</dd>
+                </div>
+              </dl>
+            )}
+            {step > 0 && step < 4 && (
+              <>
+                <b>
+                  {
+                    [
+                      "",
+                      "Acceptance criteria",
+                      "Reported checks",
+                      "Accepted by Maya",
+                    ][step]
+                  }
+                </b>
+                <ul>
+                  {packet.acceptanceCriteria.map((c, i) => (
+                    <li key={c}>
+                      {step === 1 ? <span>{i + 1}.</span> : <Check size={18} />}
+                      {c}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {step === 4 && (
+              <dl>
+                <div>
+                  <dt>Input / output tokens</dt>
+                  <dd>
+                    {usage.inputTokens.toLocaleString("en-US")} /{" "}
+                    {usage.outputTokens.toLocaleString("en-US")}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Time / turns</dt>
+                  <dd>
+                    {Math.floor(usage.elapsedSeconds / 60)}m{" "}
+                    {usage.elapsedSeconds % 60}s / {usage.turns}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{agent ? "Estimated" : "Reported"} cost</dt>
+                  <dd>${usage.cost}</dd>
+                </div>
+                <div>
+                  <dt>Offer</dt>
+                  <dd>{agent ? "None" : "$" + offer?.amount + " to Sam"}</dd>
+                </div>
+              </dl>
+            )}
+          </div>
+        </article>
+        {step === 4 && (
+          <details className="pt-json">
+            <summary>Inspect receipt JSON</summary>
+            <pre>{json}</pre>
+          </details>
+        )}
+        <div className="pt-controls">
+          <button
+            type="button"
+            disabled={!step}
+            onClick={() => setStep(step - 1)}
+          >
+            <ArrowLeft size={16} />
+            Back
+          </button>
+          <span>
+            {step + 1} / {stages.length}
+          </span>
+          <button
+            type="button"
+            onClick={() => setStep((step + 1) % stages.length)}
+          >
+            {
+              [
+                "Open ticket",
+                "See the build",
+                "Review work",
+                "View receipt",
+                "Start over",
+              ][step]
+            }
+            <ArrowRight size={16} />
+          </button>
+        </div>
+      </div>
+      {standalone && (
+        <div className="pt-demo-end">
+          <a className="pt-link" href="/#local">
+            Run the example locally <ArrowRight size={16} />
+          </a>
+          <p>
+            Team access uses shared bridges in this prototype. Only share
+            material you intend the participants to see.
+          </p>
+        </div>
+      )}
+    </>
+  );
+}

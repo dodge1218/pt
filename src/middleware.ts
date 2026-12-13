@@ -13,11 +13,7 @@ export default function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL("/login", req.url));
   }
 
-  // Redirect logged-in users away from login
-  if (pathname === "/login" && isLoggedIn) {
-    return NextResponse.redirect(new URL("/dashboard", req.url));
-  }
-
+  // A stale session cookie must not prevent a fresh login.
   return NextResponse.next();
 }
 

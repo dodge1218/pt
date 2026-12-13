@@ -40,7 +40,7 @@ Possible later integrity work—only with a clear threat model and user need—i
 
 The repository already contains profile, matching, and proof-card work. Those are secondary to the handoff lifecycle. Profile counts, model/runtime labels, token totals, spend, and context-saved estimates must be visibly sourced and must never imply contribution quality. Do not invent precision when a provider does not report a value.
 
-Do not add payouts, refunds, rankings, or contributor scores to the first trusted workflow. If later research supports allocation features, use accepted outputs, evidence, and reviewer rationale; never raw hours, messages, confidence, or spend alone.
+An owner may offer to reimburse a contributor’s reported token charge on an accepted private submission. The handoff keeps who offered what to whom, tied to a version. Leave payment and settlement outside ProofTicket. Keep estimates, subscription equivalents and unknown costs distinct. Evaluate work against the agreed criteria. Never reward raw usage, hours, turns or confidence.
 
 ## Review flow
 

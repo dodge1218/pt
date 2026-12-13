@@ -2,12 +2,21 @@ import Link from "next/link";
 import { parseJsonArray } from "@/lib/utils";
 import { AgentAttribution } from "@/components/agent-attribution";
 
-const typeIcons: Record<string, string> = {
-  DECISION: "🔀",
-  INFO: "ℹ️",
-  PROPOSAL: "📋",
-  STATUS: "📊",
-  PUBLIC: "🌐",
+import {
+  Ticket,
+  Info,
+  Globe,
+  GitBranch,
+  Clock,
+  type LucideIcon,
+} from "lucide-react";
+
+const typeIcons: Record<string, LucideIcon> = {
+  DECISION: GitBranch,
+  INFO: Info,
+  PROPOSAL: Ticket,
+  STATUS: Clock,
+  PUBLIC: Globe,
 };
 
 const statusColors: Record<string, string> = {
@@ -30,13 +39,18 @@ interface TicketCardProps {
     agentName?: string | null;
     approvedAt?: Date | null;
     createdAt: Date;
-    author?: { name: string | null; image: string | null; github: string | null };
+    author?: {
+      name: string | null;
+      image: string | null;
+      github: string | null;
+    };
     _count?: { responses: number };
   };
   showAuthor?: boolean;
 }
 
 export function TicketCard({ ticket, showAuthor = false }: TicketCardProps) {
+  const Icon = typeIcons[ticket.type] || Ticket;
   return (
     <Link
       href={`/tickets/${ticket.id}`}
@@ -45,7 +59,11 @@ export function TicketCard({ ticket, showAuthor = false }: TicketCardProps) {
       {showAuthor && ticket.author && (
         <div className="flex items-center gap-2 mb-1.5">
           {ticket.author.image && (
-            <img src={ticket.author.image} alt="" className="w-4 h-4 rounded-full" />
+            <img
+              src={ticket.author.image}
+              alt=""
+              className="w-4 h-4 rounded-full"
+            />
           )}
           <span className="text-xs text-[hsl(var(--muted-foreground))]">
             {ticket.author.name || ticket.author.github}
@@ -54,10 +72,12 @@ export function TicketCard({ ticket, showAuthor = false }: TicketCardProps) {
       )}
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-2">
-          <span>{typeIcons[ticket.type] || "📋"}</span>
+          <Icon size={17} aria-hidden="true" />
           <h3 className="font-medium text-sm">{ticket.title}</h3>
         </div>
-        <span className={`text-xs whitespace-nowrap ${statusColors[ticket.status] || ""}`}>
+        <span
+          className={`text-xs whitespace-nowrap ${statusColors[ticket.status] || ""}`}
+        >
           {ticket.status.replace("_", " ")}
         </span>
       </div>
@@ -82,11 +102,16 @@ export function TicketCard({ ticket, showAuthor = false }: TicketCardProps) {
       </div>
       {parseJsonArray(ticket.tags).length > 0 && (
         <div className="flex flex-wrap gap-1 mt-2">
-          {parseJsonArray(ticket.tags).slice(0, 4).map((tag) => (
-            <span key={tag} className="px-2 py-0.5 rounded-full bg-[hsl(var(--secondary))] text-[10px] text-[hsl(var(--muted-foreground))]">
-              {tag}
-            </span>
-          ))}
+          {parseJsonArray(ticket.tags)
+            .slice(0, 4)
+            .map((tag) => (
+              <span
+                key={tag}
+                className="px-2 py-0.5 rounded-full bg-[hsl(var(--secondary))] text-[10px] text-[hsl(var(--muted-foreground))]"
+              >
+                {tag}
+              </span>
+            ))}
         </div>
       )}
     </Link>

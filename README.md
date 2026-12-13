@@ -1,10 +1,24 @@
 # ProofTicket
 
-**Portable work packets and reviewable receipts for handoffs between people and AI coworkers.**
+**Give the person who suggested a feature a way to build it.**
 
-ProofTicket is a local-first coordination and evidence layer. A work packet carries a goal, scope, constraints, context references, acceptance criteria, and a declared authority boundary. A person or enabled agent can claim it, ask for clarification, hand it off, and submit versioned work with evidence. A human reviewer records a decision against a specific submission. The resulting receipt can travel beyond the original runtime or session.
+Send a ticket with a sample, a goal and a few checks. A friend can return a patch, prototype or output reference using their own tools, without a repo invite or a Git workflow. They can report tokens, elapsed time, turns, checks and cost. You review the actual contribution and can offer to cover a reported charge. Payment happens separately.
 
-This is a product hypothesis under test, not validated customer demand. It is not a chatbot, agent runtime, generic project board, observability dashboard, compliance product, or Jira replacement.
+![Example ticket and work receipt](outputs/ui-screenshots/proofticket-home-desktop.jpg)
+
+## Try a contribution
+
+From this checkout, use Node 22 or newer and npm.
+
+```bash
+npm ci
+npm run demo:ticket
+npm run demo:ticket -- --agent
+```
+
+Each command after installation uses a fresh temporary SQLite database and prints the path to a JSON receipt. The fictional contributor example records a USD 1.84 offer. The solo agent example uses an estimate and records no offer. Neither requires an account, API key, agent run or Git access to a project.
+
+[Read the contributor guide](docs/CONTRIBUTIONS.md) for the browser flow, gate-ledger import, field meanings and review rules.
 
 ## Status
 
@@ -24,13 +38,6 @@ Receipts are redacted, deterministically ordered JSON with SHA-256 content hashe
 npm install
 npm run setup:local
 npm run dev
-```
-
-For the database-only local demo, configure a seeded local operator and create an enabled work-packet agent:
-
-```bash
-export PROOFTICKET_LOCAL_OPERATOR_EMAIL="builder@example.com"
-export PROOFTICKET_AGENT_API_KEY="$(npm run --silent proofticket:agent-register -- --owner-email builder@example.com --name "Demo Agent" --work-packets --json | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>console.log(JSON.parse(s).apiKey))')"
 ```
 
 Follow the [five-minute local workflow](examples/five-minute-demo/README.md). It creates, claims, submits, reviews, and exports a packet without database editing or a browser cookie. The human CLI is restricted to SQLite files and loopback Postgres; set a local operator email only on a machine you trust. Agent commands use the agent key, not a human identity.

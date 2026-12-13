@@ -2,18 +2,18 @@
 
 ## Product hypothesis
 
-A solo builder or small software team frequently loses assignment boundaries, context, evidence, and the next action when a unit of work moves between a person and a coding or shell agent. A portable packet plus a version-specific human review may reduce handoff reconstruction and review effort. This is not validated demand; the first experiment is whether a new local user can complete one meaningful handoff in minutes and whether the receipt is useful after leaving the session.
+When a friend suggests an improvement, a project owner can invite them to build a small example with their own tools. The owner supplies just enough context and reviews the returned work before deciding whether to use it or offer to cover token costs. Test whether this leads to more usable contributions without a repository invitation. Demand remains unverified.
 
 ## Initial user and workflow
 
-Initial user to test: a solo builder who delegates a bounded repo change to one local coding agent, then reviews the result. Secondary scenarios are a shell/OpenClaw-style agent receiving the same packet through CLI/MCP and a maintainer attaching a GitHub PR/check reference as evidence. These demonstrate actor/runtime shapes, not a shipped GitHub write integration or external adoption.
+Start with one maintainer and one contributor who can share a sample dataset and a patch, mockup or prototype. The contributor can work by hand or with an agent. A solo builder can reuse the same review workflow with an agent. GitHub references are optional. The current shared workflow requires two users on the same instance and a bridge. See [the contributor guide](docs/CONTRIBUTIONS.md).
 
 ## Core lifecycle
 
 1. A human creates a packet attached to a ticket: goal, scope, constraints, acceptance criteria, references, allowed-authority declaration, optional budget/expiry/dependencies/output format, and optional recipient.
 2. An assigned human or enabled agent claims it, requests clarification, or hands it off. The current actor and revision are recorded.
-3. The claimant submits an immutable version with done/not-done statements, evidence/output references, provenance, optional runtime/provider/model/session fields, and source-reported metrics.
-4. An authorized human reviews the exact version, records criterion outcomes and rationale, then accepts, partially accepts, requests changes, rejects, or escalates.
+3. The claimant submits an immutable version with done/not-done statements, evidence/output references, provenance, optional runtime/provider/model/session fields, and optional usage and checks with a source.
+4. An authorized human reviews the exact version, records criterion outcomes and rationale, then accepts, partially accepts, requests changes, rejects, or escalates. On acceptance the ticket author can explicitly offer the eligible contributor their reported USD token cost. The offer is a record in the review event and moves no money.
 5. A redacted deterministic receipt exports the packet, ordered events, all submissions, reviews, and next action.
 
 ## State and trust rules

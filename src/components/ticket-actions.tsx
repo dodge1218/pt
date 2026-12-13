@@ -4,7 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 const TYPES = ["DECISION", "INFO", "PROPOSAL", "STATUS", "PUBLIC"] as const;
-const STATUSES = ["OPEN", "IN_PROGRESS", "IN_MEDIATION", "RESOLVED", "ARCHIVED"] as const;
+const STATUSES = [
+  "OPEN",
+  "IN_PROGRESS",
+  "IN_MEDIATION",
+  "RESOLVED",
+  "ARCHIVED",
+] as const;
 const VISIBILITIES = ["PRIVATE", "FRIENDS", "PUBLIC"] as const;
 
 type TicketActionsProps = {
@@ -17,9 +23,14 @@ type TicketActionsProps = {
     visibility: string;
   };
   initialTags: string[];
+  packet?: boolean;
 };
 
-export function TicketActions({ ticket, initialTags }: TicketActionsProps) {
+export function TicketActions({
+  ticket,
+  initialTags,
+  packet,
+}: TicketActionsProps) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -36,9 +47,13 @@ export function TicketActions({ ticket, initialTags }: TicketActionsProps) {
     const payload = {
       title: String(fd.get("title") || ""),
       content: String(fd.get("content") || ""),
-      type,
-      status,
-      visibility: type === "PUBLIC" ? "PUBLIC" : visibility,
+      ...(packet
+        ? {}
+        : {
+            type,
+            status,
+            visibility: type === "PUBLIC" ? "PUBLIC" : visibility,
+          }),
       tags: String(fd.get("tags") || "")
         .split(",")
         .map((tag) => tag.trim())
@@ -66,11 +81,14 @@ export function TicketActions({ ticket, initialTags }: TicketActionsProps) {
   }
 
   async function handleDelete() {
-    if (!confirm("Archive this ticket? It will be removed from active lists.")) return;
+    if (!confirm("Archive this ticket? It will be removed from active lists."))
+      return;
     setDeleting(true);
 
     try {
-      const res = await fetch(`/api/tickets/${ticket.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/tickets/${ticket.id}`, {
+        method: "DELETE",
+      });
       if (!res.ok) {
         const err = await res.json();
         alert(err.error || "Failed to archive ticket");
@@ -112,51 +130,53 @@ export function TicketActions({ ticket, initialTags }: TicketActionsProps) {
       onSubmit={handleSubmit}
       className="mt-4 space-y-4 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4"
     >
-      <div className="grid gap-3 sm:grid-cols-3">
-        <label className="block text-xs font-medium">
-          Type
-          <select
-            value={type}
-            onChange={(e) => setType(e.target.value)}
-            className="mt-1 w-full rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-sm"
-          >
-            {TYPES.map((option) => (
-              <option key={option} value={option}>
-                {option.replace("_", " ")}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-xs font-medium">
-          Status
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            className="mt-1 w-full rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-sm"
-          >
-            {STATUSES.map((option) => (
-              <option key={option} value={option}>
-                {option.replace("_", " ")}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-xs font-medium">
-          Visibility
-          <select
-            value={type === "PUBLIC" ? "PUBLIC" : visibility}
-            onChange={(e) => setVisibility(e.target.value)}
-            disabled={type === "PUBLIC"}
-            className="mt-1 w-full rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-sm disabled:opacity-60"
-          >
-            {VISIBILITIES.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      {!packet && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="block text-xs font-medium">
+            Type
+            <select
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              className="mt-1 w-full rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-sm"
+            >
+              {TYPES.map((option) => (
+                <option key={option} value={option}>
+                  {option.replace("_", " ")}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-xs font-medium">
+            Status
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              className="mt-1 w-full rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-sm"
+            >
+              {STATUSES.map((option) => (
+                <option key={option} value={option}>
+                  {option.replace("_", " ")}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-xs font-medium">
+            Visibility
+            <select
+              value={type === "PUBLIC" ? "PUBLIC" : visibility}
+              onChange={(e) => setVisibility(e.target.value)}
+              disabled={type === "PUBLIC"}
+              className="mt-1 w-full rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-sm disabled:opacity-60"
+            >
+              {VISIBILITIES.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
 
       <label className="block text-xs font-medium">
         Title

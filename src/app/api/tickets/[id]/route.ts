@@ -11,7 +11,7 @@ import { z } from "zod";
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
   const session = await auth();
@@ -20,7 +20,13 @@ export async function GET(
     where: { id, deletedAt: null },
     include: {
       author: {
-        select: { id: true, name: true, image: true, github: true, headline: true },
+        select: {
+          id: true,
+          name: true,
+          image: true,
+          github: true,
+          headline: true,
+        },
       },
       responses: {
         where: { deletedAt: null },
@@ -85,7 +91,9 @@ export async function GET(
 const updateTicketSchema = z.object({
   title: z.string().min(1).max(200).optional(),
   content: z.string().min(1).max(10000).optional(),
-  status: z.enum(["OPEN", "IN_PROGRESS", "IN_MEDIATION", "RESOLVED", "ARCHIVED"]).optional(),
+  status: z
+    .enum(["OPEN", "IN_PROGRESS", "IN_MEDIATION", "RESOLVED", "ARCHIVED"])
+    .optional(),
   type: z.enum(["DECISION", "INFO", "PROPOSAL", "STATUS", "PUBLIC"]).optional(),
   visibility: z.enum(["PRIVATE", "FRIENDS", "PUBLIC"]).optional(),
   tags: z.array(z.string()).optional(),
@@ -93,7 +101,7 @@ const updateTicketSchema = z.object({
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
   const session = await auth();
@@ -101,7 +109,10 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ticket = await prisma.ticket.findUnique({ where: { id } });
+  const ticket = await prisma.ticket.findUnique({
+    where: { id },
+    include: { handoffPacket: { select: { id: true } } },
+  });
   if (!ticket || ticket.deletedAt) {
     return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
   }
@@ -121,6 +132,20 @@ export async function PATCH(
     const body = await req.json();
     const data = updateTicketSchema.parse(body);
 
+    if (
+      ticket.handoffPacket &&
+      (data.type !== undefined ||
+        data.status !== undefined ||
+        data.visibility !== undefined)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "A work ticket keeps its original visibility and follows its review status.",
+        },
+        { status: 409 },
+      );
+    }
     const nextType = data.type ?? ticket.type;
     const nextVisibility = nextType === "PUBLIC" ? "PUBLIC" : data.visibility;
 
@@ -153,9 +178,15 @@ export async function PATCH(
     return NextResponse.json(updated);
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: "Validation failed", details: e.issues }, { status: 400 });
+      return NextResponse.json(
+        { error: "Validation failed", details: e.issues },
+        { status: 400 },
+      );
     }
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 },
+    );
   }
 }
 
@@ -165,7 +196,7 @@ export async function PATCH(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
   const session = await auth();

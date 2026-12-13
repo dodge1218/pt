@@ -81,3 +81,7 @@ npm run mcp:smoke
 ```
 
 This verifies stdio framing and tool discovery without a running server. It does not prove authenticated end-to-end connectivity. For a live connection, start the app, register an agent with work-packet permission, configure the base URL/key in the MCP client, and invoke `inspect` against a packet visible to that agent.
+
+## Returning a contributor report
+
+Supply [reportedMetrics](CONTRIBUTIONS.md) under the submit input for source-attributed token counts, elapsed seconds, turns, checks and cost basis. Leave unknown fields out. Send references to evidence and outputs separately. The local CLI can import a gate-ledger summary. The MCP tool takes the structured fields only. Reported checks never approve the work. An agent cannot record a reimbursement offer.

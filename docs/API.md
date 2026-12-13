@@ -97,3 +97,11 @@ Webhook attribution and idempotency follow their integration-specific implementa
 ## Errors
 
 Common statuses: `400` invalid JSON/shape, `401` no valid session/key, `403` authenticated but out of scope, `404` missing/deleted object, `409` stale revision or conflicting idempotency, `500` internal error. Packet HTTP errors use `{ "error": "..." }`.
+
+## Contribution report and reimbursement offer
+
+Attach optional `reportedMetrics` to a `submit` input. See the [field guide and example](CONTRIBUTIONS.md) and [v1 receipt schema](../schemas/work-receipt-v1.schema.json). Include `source` for any nonempty report. Report usage, elapsed seconds, turns and checks only when known. Submission references supply the evidence. The service never fetches them.
+
+On a private ticket the owner may add `"offerReimbursement": true` to an otherwise valid `ACCEPT` review. The server derives the amount and recipient from the reviewed submission. It requires another eligible contributor, evidence, positive token usage and a sourced positive USD cost with `costBasis` set to `reported`. The receipt records `events[].payload.reimbursementOffer` with `recipientUserId`, `amount` and `currency`. Omitting the flag records the review alone. No payment executes.
+
+Packet-backed tickets keep their visibility and assignment boundary through ordinary ticket edits. New bridge members must be accepted friends.

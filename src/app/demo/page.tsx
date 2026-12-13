@@ -1,4 +1,5 @@
-import Link from "next/link";
-import {PublicHandoffDemo} from "@/components/public-handoff-demo";
-export const metadata={title:"Sample handoff — ProofTicket",description:"Explore synthetic work packet, submission, review and receipt."};
-export default function DemoPage(){return <div className="proof-site"><header className="site-nav"><Link className="wordmark" href="/"><span className="mark">P</span>ProofTicket</Link><nav><Link href="/">Overview</Link><Link className="nav-signin" href="/login">Sign in ↗</Link></nav></header><main className="demo-main"><div className="demo-heading"><p className="eyebrow">INTERACTIVE WALKTHROUGH · SYNTHETIC DATA</p><h1>Follow the handoff.</h1><p>This example runs in your browser only. No account, backend or real repository is connected.</p></div><PublicHandoffDemo/><div className="demo-back"><Link href="/">← Back to ProofTicket</Link><span>Example data · no private session content</span></div></main><footer className="site-footer"><Link className="wordmark" href="/"><span className="mark">P</span>ProofTicket</Link><span>Local-first handoffs with reviewable receipts.</span><Link href="/login">Sign in ↗</Link></footer></div>}
+import { PublicHandoffDemo } from "@/components/public-handoff-demo";
+
+export default function DemoPage() {
+  return <PublicHandoffDemo standalone />;
+}

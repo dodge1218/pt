@@ -4,6 +4,8 @@ Status: hypothesis test, not a committed product launch plan. The repository con
 
 ## Shipped in this local prototype
 
+- Original suggestion, private assignment, prototype or patch references, optional reported checks and usage, and a ticket-owner offer to reimburse eligible accepted work. See [the contributor guide](CONTRIBUTIONS.md).
+
 - Ticket-anchored portable packet with scoped claim, clarification, handoff, immutable submissions, human version-specific review, expiry/abandonment events, and deterministic redacted receipt export.
 - Shared lifecycle service for HTTP, local CLI, and MCP; agent API-key permission and human identity/scope checks; expected-revision and idempotency handling.
 - JSON Schema v1 packet/receipt, examples, basic ticket detail review UI, isolated SQLite lifecycle tests, and a runnable CLI walkthrough.
@@ -13,11 +15,11 @@ Status: hypothesis test, not a committed product launch plan. The repository con
 
 Walk at least three people through the local workflow in these settings:
 
-1. Human assignment → coding CLI agent → human review.
+1. A friend suggests a change, builds it against a sample without Git access, and returns evidence with a cost report. Can the owner review it and explain the offer?
 2. Human assignment → shell/MCP agent → human review.
 3. GitHub PR/check reference → a different actor → human review.
 
-Record setup time, first successful claim, clarification usefulness, evidence completeness, review latency, acceptance/rework, and whether the receipt removes transcript reconstruction. Treat small-sample observations as exploratory, not demand proof. Cost remains unknown unless a provider supplies source evidence.
+Record setup time, first successful claim, clarification usefulness, evidence completeness, review latency, acceptance/rework, and whether the receipt removes transcript reconstruction. Treat small-sample observations as exploratory, not demand proof. Ask owners to distinguish estimates from reported charges and offers from settled payments.
 
 ## Prioritized only if the experiment supports it
 

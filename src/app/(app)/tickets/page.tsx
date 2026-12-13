@@ -50,14 +50,18 @@ export default async function TicketsPage({
     new Set(
       tickets
         .map((ticket) => ticket.agentProxyId)
-        .filter((agentProxyId): agentProxyId is string => Boolean(agentProxyId))
-    )
+        .filter((agentProxyId): agentProxyId is string =>
+          Boolean(agentProxyId),
+        ),
+    ),
   );
   const agentProxies = await prisma.agentProxy.findMany({
     where: { id: { in: agentProxyIds } },
     select: { id: true, name: true },
   });
-  const agentNameById = new Map(agentProxies.map((agent) => [agent.id, agent.name]));
+  const agentNameById = new Map(
+    agentProxies.map((agent) => [agent.id, agent.name]),
+  );
 
   const types = ["DECISION", "INFO", "PROPOSAL", "STATUS", "PUBLIC"];
   const statuses = ["OPEN", "IN_PROGRESS", "RESOLVED", "ARCHIVED"];
@@ -67,7 +71,11 @@ export default async function TicketsPage({
     { href: "/tickets?scope=all", value: "all", label: "All visible" },
   ];
   const title =
-    scope === "browse" ? "Browse tickets" : scope === "all" ? "All visible tickets" : "My tickets";
+    scope === "browse"
+      ? "Browse tickets"
+      : scope === "all"
+        ? "All visible tickets"
+        : "My tickets";
   const emptyText =
     scope === "browse"
       ? "No public tickets to browse yet."
@@ -76,14 +84,14 @@ export default async function TicketsPage({
         : "No tickets sent or assigned to you yet.";
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="pt-list max-w-4xl mx-auto">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold">{title}</h1>
         <Link
           href="/tickets/new"
           className="px-4 py-2 rounded-md bg-[hsl(var(--primary))] text-white text-sm font-medium hover:opacity-90 transition"
         >
-          Send ticket
+          New ticket
         </Link>
       </div>
 
@@ -146,7 +154,10 @@ export default async function TicketsPage({
         <div className="text-center py-16 text-[hsl(var(--muted-foreground))] border border-dashed border-[hsl(var(--border))] rounded-lg">
           <p>{emptyText}</p>
           {scope !== "browse" && (
-            <Link href="/tickets/new" className="text-[hsl(var(--primary))] text-sm mt-2 inline-block">
+            <Link
+              href="/tickets/new"
+              className="text-[hsl(var(--primary))] text-sm mt-2 inline-block"
+            >
               Send your first ticket
             </Link>
           )}
@@ -158,7 +169,9 @@ export default async function TicketsPage({
               key={ticket.id}
               ticket={{
                 ...ticket,
-                agentName: ticket.agentProxyId ? agentNameById.get(ticket.agentProxyId) : null,
+                agentName: ticket.agentProxyId
+                  ? agentNameById.get(ticket.agentProxyId)
+                  : null,
               }}
               showAuthor
             />
