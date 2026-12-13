@@ -9,6 +9,11 @@ const allowedEmails = parseAllowedEmails(process.env.PROOFTICKET_ALLOWED_EMAILS)
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
+  secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET,
+  trustHost: true,
+  session: {
+    strategy: demoAuthEnabled ? "jwt" : "database",
+  },
   providers: [
     GitHub({
       clientId: process.env.GITHUB_CLIENT_ID!,
@@ -62,9 +67,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const email = user.email?.toLowerCase();
       return Boolean(email && allowedEmails.includes(email));
     },
-    async session({ session, user }) {
+    async jwt({ token, user }) {
+      if (user?.id) token.sub = user.id;
+      return token;
+    },
+    async session({ session, user, token }) {
       if (session.user) {
-        session.user.id = user.id;
+        session.user.id = user?.id || token?.sub || session.user.id;
       }
       return session;
     },

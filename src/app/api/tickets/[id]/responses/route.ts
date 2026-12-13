@@ -5,6 +5,7 @@ import { queueResponseCreatedDeliveries } from "@/lib/ticket-delivery";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { redactRecord } from "@/lib/redact";
 import { z } from "zod";
+import { canAccessTicket } from "@/lib/ticket-access";
 
 // ============================================
 // POST /api/tickets/:id/responses — Respond to ticket
@@ -41,23 +42,8 @@ export async function POST(
     return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
   }
 
-  // Check access for non-public tickets
-  if (ticket.visibility !== "PUBLIC" && ticket.authorId !== session.user.id) {
-    if (ticket.bridgeId) {
-      const membership = await prisma.bridgeMember.findUnique({
-        where: {
-          userId_bridgeId: {
-            userId: session.user.id,
-            bridgeId: ticket.bridgeId,
-          },
-        },
-      });
-      if (!membership) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-      }
-    } else {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+  if (!(await canAccessTicket(ticket, session.user.id))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   try {
@@ -92,7 +78,7 @@ export async function POST(
     return NextResponse.json(response, { status: 201 });
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: "Validation failed", details: e.errors }, { status: 400 });
+      return NextResponse.json({ error: "Validation failed", details: e.issues }, { status: 400 });
     }
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
@@ -107,6 +93,18 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id: ticketId } = await params;
+  const session = await auth();
+  const ticket = await prisma.ticket.findUnique({
+    where: { id: ticketId, deletedAt: null },
+    select: { authorId: true, visibility: true, bridgeId: true },
+  });
+  if (!ticket) return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
+  if (ticket.visibility !== "PUBLIC" && !session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (session?.user?.id && !(await canAccessTicket(ticket, session.user.id))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   const responses = await prisma.response.findMany({
     where: { ticketId, deletedAt: null },

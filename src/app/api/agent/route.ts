@@ -51,6 +51,7 @@ const registerAgentSchema = z.object({
   canCreateTickets: z.boolean().default(true),
   canRespond: z.boolean().default(true),
   canComment: z.boolean().default(true),
+  canWorkPackets: z.boolean().default(false),
   requiresApproval: z.boolean().default(true),
 });
 
@@ -58,14 +59,14 @@ const createActionSchema = z.object({
   action: z.literal("create"),
   agentApiKey: z.string().min(16),
   type: z.enum(["CREATE_TICKET", "CREATE_RESPONSE", "CREATE_COMMENT"]),
-  payload: z.union([z.string(), z.record(z.unknown())]),
+  payload: z.union([z.string(), z.record(z.string(), z.unknown())]),
   idempotencyKey: z.string().min(8).max(200).regex(/^[A-Za-z0-9._:-]+$/).optional(),
 });
 
 const approveActionSchema = z.object({
   action: z.literal("approve"),
   actionId: z.string(),
-  payload: z.union([z.string(), z.record(z.unknown())]).optional(),
+  payload: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
 });
 
 const rejectActionSchema = z.object({
@@ -88,7 +89,7 @@ const ticketPayloadSchema = z.object({
     title: z.string().min(1).max(200),
     uri: z.string().max(2000).optional(),
     summary: z.string().max(2000).optional(),
-    metadata: z.record(z.unknown()).optional(),
+    metadata: z.record(z.string(), z.unknown()).optional(),
     provider: z.string().max(80).optional(),
     model: z.string().max(120).optional(),
     inputTokens: z.coerce.number().int().nonnegative().optional(),
@@ -143,7 +144,7 @@ export async function POST(req: NextRequest) {
 
     const parsed = registerAgentSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Validation failed", details: parsed.error.errors }, { status: 400 });
+      return NextResponse.json({ error: "Validation failed", details: parsed.error.issues }, { status: 400 });
     }
 
     const data = parsed.data;
@@ -155,6 +156,7 @@ export async function POST(req: NextRequest) {
         canCreateTickets: data.canCreateTickets,
         canRespond: data.canRespond,
         canComment: data.canComment,
+        canWorkPackets: data.canWorkPackets,
         requiresApproval: data.requiresApproval,
         apiKey: hashAgentApiKey(rawApiKey),
         ownerId: session.user.id,
@@ -171,6 +173,7 @@ export async function POST(req: NextRequest) {
         canCreateTickets: agent.canCreateTickets,
         canRespond: agent.canRespond,
         canComment: agent.canComment,
+        canWorkPackets: agent.canWorkPackets,
         requiresApproval: agent.requiresApproval,
       },
       req,
@@ -188,7 +191,7 @@ export async function POST(req: NextRequest) {
   if (body.action === "create") {
     const parsed = createActionSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Validation failed", details: parsed.error.errors }, { status: 400 });
+      return NextResponse.json({ error: "Validation failed", details: parsed.error.issues }, { status: 400 });
     }
 
     const data = parsed.data;
@@ -298,7 +301,7 @@ export async function POST(req: NextRequest) {
 
     const parsed = approveActionSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Validation failed", details: parsed.error.errors }, { status: 400 });
+      return NextResponse.json({ error: "Validation failed", details: parsed.error.issues }, { status: 400 });
     }
     const data = parsed.data;
     const agentAction = await prisma.agentAction.findUnique({
@@ -378,7 +381,7 @@ export async function POST(req: NextRequest) {
 
     const parsed = rejectActionSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Validation failed", details: parsed.error.errors }, { status: 400 });
+      return NextResponse.json({ error: "Validation failed", details: parsed.error.issues }, { status: 400 });
     }
     const data = parsed.data;
     const agentAction = await prisma.agentAction.findUnique({

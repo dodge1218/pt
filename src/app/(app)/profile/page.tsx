@@ -5,54 +5,72 @@ import { redirect } from "next/navigation";
 import { ProfileCard } from "@/components/profile-card";
 import { ThinkingRadar } from "@/components/thinking-radar";
 import Link from "next/link";
+import { buildProfileProofStats } from "@/lib/profile-proof";
 
 export default async function ProfilePage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    include: {
-      thinkingProfile: true,
-      voiceProfile: true,
-      interests: true,
-      tickets: {
-        where: { deletedAt: null, visibility: "PUBLIC" },
-        orderBy: { createdAt: "desc" },
-        take: 5,
-        include: { _count: { select: { responses: true } } },
+  const [user, ticketCount] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      include: {
+        thinkingProfile: true,
+        voiceProfile: true,
+        interests: true,
+        tickets: {
+          where: { deletedAt: null, visibility: "PUBLIC" },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+          include: { _count: { select: { responses: true } } },
+        },
+        projects: {
+          take: 10,
+          orderBy: { updatedAt: "desc" },
+        },
+        artifacts: {
+          where: { kind: "CONTEXTCLAW_RECEIPT" },
+          select: {
+            model: true,
+            inputTokens: true,
+            outputTokens: true,
+            contextSavedTokens: true,
+            costUsd: true,
+          },
+        },
       },
-      projects: {
-        take: 10,
-        orderBy: { updatedAt: "desc" },
-      },
-    },
-  });
+    }),
+    prisma.ticket.count({
+      where: { authorId: session.user.id, deletedAt: null },
+    }),
+  ]);
 
   if (!user) redirect("/login");
 
+  const proof = buildProfileProofStats({
+    ticketCount,
+    artifacts: user.artifacts,
+    deliveryMode: user.deliveryMode,
+    activeStart: user.activeStart,
+    activeEnd: user.activeEnd,
+  });
+
   return (
     <div className="max-w-3xl mx-auto">
-      <div className="flex items-start gap-6 mb-8">
-        {user.image ? (
-          <img src={user.image} alt="" className="w-20 h-20 rounded-full" />
-        ) : (
-          <div className="w-20 h-20 rounded-full bg-[hsl(var(--secondary))] flex items-center justify-center text-2xl">
-            {(user.name || "?")[0]}
-          </div>
-        )}
-        <div className="flex-1">
-          <h1 className="text-2xl font-bold">{user.name}</h1>
-          {user.headline && <p className="text-sm text-[hsl(var(--muted-foreground))]">{user.headline}</p>}
-          {user.bio && <p className="text-sm mt-2">{user.bio}</p>}
-          <div className="flex gap-3 mt-2 text-xs text-[hsl(var(--muted-foreground))]">
-            {user.github && <span>@{user.github}</span>}
-            {user.website && <a href={user.website} className="hover:underline">{user.website}</a>}
-          </div>
-          <Link href="/settings" className="text-xs text-[hsl(var(--primary))] mt-2 inline-block">
-            Edit profile →
-          </Link>
-        </div>
+      <div className="mb-8">
+        <ProfileCard
+          variant="full"
+          user={user}
+          proof={proof}
+          action={
+            <Link
+              href="/settings"
+              className="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))]/50 px-3 py-2 text-xs text-[hsl(var(--primary))] transition hover:border-[hsl(var(--primary))]"
+            >
+              Edit profile
+            </Link>
+          }
+        />
       </div>
 
       {/* Interests */}

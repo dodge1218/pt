@@ -8,7 +8,12 @@ const failures = [];
 
 const requiredFiles = [
   "README.md",
-  "NEXT_TICKETS.md",
+  "PRD.md",
+  "DOCTRINE.md",
+  "STATUS.md",
+  "docs/MARKET-AND-POSITIONING.md",
+  "docs/PRODUCT-TECHNICAL-ASSESSMENT.md",
+  "docs/decisions/ADR-2026-12-12-portable-review-ledger.md",
   "docs/API.md",
   "docs/MCP.md",
   "docs/ALPHA-DEPLOYMENT.md",
@@ -19,6 +24,16 @@ const requiredFiles = [
   "docs/DEVPOST-DRAFT.md",
   "docs/ARTICLE.md",
   "docs/DEMO-ASSETS.md",
+  "docs/JSON-SCHEMA.md",
+  "docs/WORKFLOWS.md",
+  "docs/ROADMAP.md",
+  "schemas/work-packet-v1.schema.json",
+  "schemas/work-receipt-v1.schema.json",
+  "examples/five-minute-demo/handoff-packet.json",
+  "examples/five-minute-demo/claim.json",
+  "examples/five-minute-demo/submission.json",
+  "examples/five-minute-demo/review.json",
+  "outputs/TEST_REPORT.md",
   "examples/five-minute-demo/README.md",
   "examples/five-minute-demo/agent-ticket-with-evidence.json",
   "examples/five-minute-demo/print-demo-commands.sh",
@@ -31,6 +46,9 @@ const requiredFiles = [
   "scripts/resolve-agent-action.mjs",
   "scripts/inspect-agent-action.mjs",
   "scripts/export-ticket-evidence.mjs",
+  "scripts/work-packet.ts",
+  "tests/handoff.test.ts",
+  "scripts/test-handoff.mjs",
   "scripts/list-deletion-requests.mjs",
   "outputs/ui-screenshots/home.png",
   "outputs/ui-screenshots/home-mobile.png",
@@ -48,6 +66,8 @@ const requiredScripts = [
   "proofticket:receipt",
   "proofticket:evidence",
   "proofticket:deletion-requests",
+  "proofticket:work",
+  "test:handoff",
   "mcp:server",
   "mcp:smoke",
   "github:webhook:demo",
@@ -56,7 +76,8 @@ const requiredScripts = [
 ];
 
 const requiredReadmePhrases = [
-  "Structured handoffs and proof-of-work receipts",
+  "Ticket the improvement",
+  "Portable work packets",
   "Five-minute local workflow",
   "Run the local MCP adapter",
   "Hosted alpha runbook",
@@ -72,7 +93,7 @@ const forbiddenPattern = new RegExp(
     "DNP",
     "/home/yin",
     "DreamSiteBuilders",
-    "καιρός",
+    "\u03ba\u03b1\u03b9\u03c1\u03cc\u03c2",
     "ancient Greek",
     "coordinate\\.dev",
     "coordinate</Link>",
@@ -89,13 +110,14 @@ const scanRoots = [
   "src",
   "prisma",
   "package.json",
-  "NEXT_TICKETS.md",
+  "schemas",
+  "tests",
   "outputs",
   ".env.example",
   ".env.postgres.example",
   ".github",
 ];
-const ignoredDirectories = new Set(["node_modules", ".next", ".git"]);
+const ignoredDirectories = new Set(["node_modules", ".next", ".next.bak-20260506-181612", ".git"]);
 
 for (const file of requiredFiles) {
   if (!existsSync(resolve(root, file))) failures.push(`Missing required file: ${file}`);
@@ -109,12 +131,6 @@ for (const script of requiredScripts) {
 const readme = readFileSync(resolve(root, "README.md"), "utf8");
 for (const phrase of requiredReadmePhrases) {
   if (!readme.includes(phrase)) failures.push(`README missing phrase: ${phrase}`);
-}
-
-const nextTickets = readFileSync(resolve(root, "NEXT_TICKETS.md"), "utf8");
-for (const ticket of Array.from({ length: 14 }, (_, index) => index + 1)) {
-  const heading = `## Ticket ${ticket}:`;
-  if (!nextTickets.includes(heading)) failures.push(`NEXT_TICKETS missing ${heading}`);
 }
 
 for (const file of listScanFiles()) {

@@ -113,6 +113,7 @@ async function main() {
           canCreateTickets: true,
           canRespond: true,
           canComment: true,
+          canWorkPackets: true,
           requiresApproval: true,
         },
       })
@@ -125,6 +126,7 @@ async function main() {
           canCreateTickets: true,
           canRespond: true,
           canComment: true,
+          canWorkPackets: true,
           requiresApproval: true,
         },
       });

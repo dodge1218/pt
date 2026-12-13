@@ -1,240 +1,51 @@
-# ProofTicket Test Report
+# ProofTicket Verification Report
 
-Updated: 2026-05-27
+Updated: 2026-12-12. Branch: `codex/proofticket-portable-handoff`. No push or deployment was performed. The prior May 2026 report is preserved as `_archive/TEST_REPORT-2026-05-27-historical.md`; its results are not evidence of current behavior.
 
-## ProofTicket Finish Slice
+## Product slice verified
 
-- Reframed the project around public-safe ProofTicket naming.
-- Removed remaining public references to the previous project name and private demo identities.
-- Removed old private strategy docs from the tracked public package.
-- Added `docs/DOCTRINE.md` and `docs/AGENT-HANDOFF-PROOFTICKET.md`.
-- Added local receipt/evidence scripts:
-  - `scripts/inspect-agent-action.mjs`
-  - `scripts/export-ticket-evidence.mjs`
-  - `scripts/lib/env.mjs`
-  - `scripts/lib/redact.mjs`
-- Added package scripts:
-  - `npm run proofticket:agent`
-  - `npm run proofticket:actions`
-  - `npm run proofticket:action`
-  - `npm run proofticket:receipt`
-  - `npm run proofticket:evidence`
-  - `npm run github:webhook:demo`
-- Added signed GitHub webhook ingestion at `POST /api/webhooks/github`.
-  - Supports `pull_request`, `push`, and `check_run`.
-  - Requires `PROOFTICKET_GITHUB_WEBHOOK_SECRET`.
-  - Creates private ProofTicket tickets with GitHub artifacts and idempotency.
-  - Performs no GitHub write operations.
-- Added GitHub webhook fixture and sender under `examples/github-webhook/`.
-- Updated the five-minute demo to include:
-  - spend/context receipt artifact in the sample payload,
-  - action receipt inspection,
-  - evidence bundle export,
-  - optional signed GitHub PR event ingestion.
-- Updated README positioning and command references around proof-of-work receipts and evidence bundles.
-- Ran `npm audit fix`, which updated Next.js from `15.5.16` to `15.5.18` and cleared the high Next.js advisory.
+- Portable ticket-anchored packet with claim, clarification, answer, handoff, submission versions, human review, expiry, abandon, and next-action state.
+- Expected-revision transitions, unique idempotency, human/agent identity checks, bridge/project scope checks, redaction, deterministic receipt export, and published JSON Schema v1.
+- Authenticated human review in the app; local human CLI limited to SQLite/loopback Postgres and `PROOFTICKET_LOCAL_OPERATOR_EMAIL`; agent CLI/MCP identity from enabled hashed API key.
+- Legacy shared-secret human approval removed. Private ticket response reads now check parent ticket authorization; project API reads require owner/contributor and filter ticket visibility.
+- Five-minute CLI example finishes `ACCEPTED`; automated test invokes the actual CLI without a browser cookie. The web surface now includes a no-login synthetic walkthrough and bridge recipient, transfer, owner-review, evidence, event-summary, and receipt controls.
 
-## Local Postgres Slice
+## Exact checks
 
-- Added `docker-compose.yml` for a local Postgres 16 database.
-- Added `.env.postgres.example` and ignored `.env.postgres.local` through the existing `.env.*.local` rule.
-- Added `prisma/schema.postgres.prisma` because Prisma database providers are schema-level, not only `DATABASE_URL`-level.
-- Added `npm run setup:postgres` for Postgres generate/db-push/seed/preflight.
-- Updated README, deployment notes, public-release checklist, and next-ticket status with SQLite vs Postgres setup.
+| Check | Result |
+| --- | --- |
+| `npm run preflight` | PASS with expected warning: `AUTH_SECRET`/`NEXTAUTH_SECRET` missing; optional provider/webhook env values unset. |
+| `npx prisma generate` | PASS; generated Prisma Client 6.19.3 for SQLite schema. |
+| `npx prisma validate` | PASS (`prisma/schema.prisma`). |
+| `DATABASE_URL=postgresql://proofticket:proofticket@localhost:5432/proofticket npx prisma validate --schema prisma/schema.postgres.prisma` | PASS. This validates the schema; no Postgres server integration test was run. |
+| `npx tsc --noEmit` | PASS. |
+| `npm run test:handoff` | PASS: 8 real-database SQLite tests; lifecycle/revision, redaction/export determinism and schema validation, expiry, private visibility, concurrent reviews, scoped handoff lineage, full local CLI flow, shell-runtime session provenance/redaction, and GitHub reference handoff/review. |
+| `npm run mcp:smoke` | PASS; discovers packet, action-create, and artifact tools. This is framing/tool-discovery coverage, not a live MCP server auth test. |
+| `npm run smoke:redaction` | PASS (`redaction smoke ok`). |
+| `npm run demo:readiness` | PASS: 46 required files and 17 package scripts; stale/private scan passed. |
+| `npm run build` | PASS; optimized Next.js 15.5.29 build, 29 static pages generated, packet routes plus demo, icon, robots, and sitemap included. |
+| `git diff --check` | PASS. |
+| Local production browser audit — mobile | PASS: homepage 100/100/100/100 (48 checks, 0 failed); sample demo 100/100/100/100 (49 checks, 0 failed) for Accessibility/Best Practices/SEO/Agentic Browsing. |
+| Local production browser audit — desktop | PASS: homepage 100/100/100/100 (48 checks, 0 failed); sample demo 100/100/100/100 (49 checks, 0 failed) for Accessibility/Best Practices/SEO/Agentic Browsing. |
+| Local production browser console/network | PASS: no console messages; page CSS, scripts, font, and `icon.svg` requests returned 200. |
+| Local responsive check | PASS: 390 px viewport, no horizontal overflow; packet hero and five-stage sample manually inspected. |
+| Local performance trace | LCP 224 ms, CLS 0.00 at 1x CPU and unthrottled network; CrUX has no field data. |
+| `npm audit --audit-level=moderate --omit=dev` | FAIL: 4 high findings reported through `prisma@6.19.3` → `@prisma/config@6.19.3` → vulnerable `deepmerge-ts@7.1.5` and `effect@3.21.0`. npm recommends fixes that require a Prisma major update; no forced Prisma upgrade was applied. Auth.js, Zod, PostCSS, and esbuild advisories from the initial audit were addressed with compatible package updates/overrides. |
 
-## Agent Registration CLI Slice
+## Environment and limitations
 
-- Added `npm run proofticket:agent-register`.
-- Added `scripts/register-agent.mjs`.
-- The CLI resolves an existing local owner by email or id, creates an agent, prints the raw `proofticket_...` key once, and stores only the SHA-256 digest.
-- The CLI writes an `agent.register.local_cli` audit entry.
-- Updated the five-minute demo to register a fresh local agent instead of relying on the seeded demo key.
+- Lifecycle tests use a fresh temporary SQLite database with `prisma db push`; they do not mutate the checkout's existing local database.
+- SQLite and Postgres schema files are kept in sync. The repository has no established Prisma migration history and uses `db push`; no production migration/rollback chain was invented or tested. Hosted upgrades need reviewed provider-specific migrations.
+- Postgres validation passed, but no Postgres server/container integration check was run in this verification.
+- No authenticated HTTP end-to-end test or live MCP-to-app call was run. The service and actual CLI use real SQLite persistence; MCP smoke covers only stdio framing and discovery.
+- Three realistic actor/runtime scenarios are documented in `docs/WORKFLOWS.md`. The coding CLI/human path is executable and tested; shell runtime provenance and GitHub reference handoff are covered at the service layer; MCP is smoke-tested at the protocol level. Neither shell/MCP nor GitHub is a live external integration.
+- The existing `dashboard.png` is a blank-content stale screenshot and has been marked “do not use” in `docs/DEMO-ASSETS.md`. The new public and demo screens were inspected in the browser at desktop and mobile sizes; the browser screenshot-file export was blocked by its workspace-path allowlist, so no new PNG was added to the repository.
+- The shared audit writer, legacy agent-action transaction race, webhook attribution/replay behavior, API-key rotation/revocation, process-local rate limiting, and tenant isolation remain known risks. No compliance or tamper-proof proof claim is made.
 
-## Stored-Input Redaction Slice
+## Dependency changes
 
-- Added `src/lib/redact.ts` for server-side stored-input redaction.
-- Added `npm run smoke:redaction` and `scripts/smoke-redaction.ts`.
-- Applied redaction before storage for:
-  - authenticated ticket, response, comment, and artifact creation,
-  - agent-submitted action payloads,
-  - agent approval payload revisions,
-  - machine ticket webhook input,
-  - terminal approval revisions,
-  - GitHub webhook mapped ticket/artifact content,
-  - ContextClaw receipt and manifest artifact content/metadata.
-- This is prospective only; it does not mutate existing database rows.
+Security updates moved Next.js to 15.5.29, Auth.js to 5.0.0-beta.32, Zod to 4.6.7, PostCSS override to 8.5.23, and esbuild override to 0.28.1. Zod v4 error/record API changes were updated across server validators and verified with typecheck, lifecycle tests, and production build. The remaining audit findings are listed above.
 
-## API Reference Slice
+## Deployment state
 
-- Added `docs/API.md`.
-- Documented current local API routes and CLI-only flows for:
-  - health,
-  - agent registration/action creation,
-  - terminal action list/approve/reject,
-  - machine ticket webhook,
-  - GitHub webhook,
-  - ContextClaw receipt/manifest ingest,
-  - ticket artifacts,
-  - delivery queue,
-  - evidence export CLI.
-- Linked the API reference from `README.md`.
-- Marked Ticket 6 shipped in `NEXT_TICKETS.md`.
-
-## MCP Adapter Slice
-
-- Added `scripts/mcp-server.mjs` as a local stdio MCP adapter.
-- Added `scripts/smoke-mcp-server.mjs` for MCP framing and tool discovery smoke coverage.
-- Added package scripts:
-  - `npm run mcp:server`
-  - `npm run mcp:smoke`
-- Added `docs/MCP.md`.
-- Exposed thin wrappers over existing HTTP API routes for:
-  - creating agent actions,
-  - listing pending/resolved actions,
-  - approving or rejecting actions,
-  - attaching ticket artifacts with a session cookie.
-- Linked the adapter docs from `README.md`.
-- Marked Ticket 8 shipped in `NEXT_TICKETS.md`.
-
-## Hosted Alpha Prep Slice
-
-- Added `docs/ALPHA-DEPLOYMENT.md` as the invite-only hosted alpha runbook.
-- Added `PROOFTICKET_ALLOWED_EMAILS` invite gating to Auth.js sign-in.
-- Updated login copy for invite-only hosted alpha mode.
-- Added `PROOFTICKET_ALLOWED_EMAILS` and GitHub webhook env coverage to examples/preflight.
-- Refined `docs/DEPLOYMENT.md` with hosted alpha env, webhook secret, and Postgres migration guidance.
-- Updated `docs/PUBLIC-RELEASE-CHECKLIST.md` with hosted alpha requirements.
-- Updated README status and roadmap to stop listing shipped MCP/evidence/GitHub work as future work.
-- Marked Tickets 1, 4, 7, 9, and 10 shipped in `NEXT_TICKETS.md`.
-
-## CI Alpha Verification Slice
-
-- Added Postgres Prisma schema validation to CI.
-- Added MCP adapter smoke coverage to CI.
-- Added redaction smoke coverage to CI.
-- Added hosted-alpha-shaped production preflight to CI.
-- Marked Ticket 11 shipped in `NEXT_TICKETS.md`.
-
-## Account Export Slice
-
-- Added `GET /api/profile/export` for authenticated account data export.
-- Added a Settings data-control link to download the export JSON.
-- Added `src/lib/account-export.ts` for redacted account export bundle construction.
-- Export includes profile, authored tickets/responses/comments/artifacts, bridge memberships, owned projects, project contributions, agents/actions, deliveries, audit entries, prompt analysis metadata, interests, and matches.
-- Export omits OAuth accounts, sessions, and raw agent API keys.
-- Account export writes an `account.export` audit event.
-- Documented the account export route in `docs/API.md`.
-- Marked Ticket 12 shipped in `NEXT_TICKETS.md`.
-
-## Deletion Request Slice
-
-- Added `POST /api/profile/deletion-request` for authenticated alpha deletion requests.
-- Added Settings form with explicit confirmation phrase.
-- Deletion requests write `account.deletion_request` audit events for manual processing.
-- The endpoint is rate-limited and does not immediately delete or anonymize shared records.
-- Documented the route in `docs/API.md` and alpha operations docs.
-- Marked Ticket 13 shipped in `NEXT_TICKETS.md`.
-
-## Deletion Request Operator CLI Slice
-
-- Added `npm run proofticket:deletion-requests`.
-- Added `scripts/list-deletion-requests.mjs` to list `account.deletion_request` audit events.
-- Supports human-readable and JSON output.
-- Redacts request metadata before printing.
-- Documented the operator command in API and alpha deployment docs.
-- Marked Ticket 14 shipped in `NEXT_TICKETS.md`.
-
-## Demo Readiness Gate Slice
-
-- Added `npm run demo:readiness`.
-- Added `scripts/check-demo-readiness.mjs`.
-- The readiness gate checks required public demo docs, examples, scripts, and package scripts.
-- The readiness gate runs the private/stale string scan used during local verification.
-- Added demo readiness to CI.
-- Marked Ticket 15 shipped in `NEXT_TICKETS.md`.
-
-## Submission Packet Slice
-
-- Added `docs/SUBMISSION-PACKET.md`.
-- The packet includes one-liner, short description, demo story, built-feature list, claims boundary, judge-relevant differentiators, asset checklist, and verification commands.
-- Added the packet to `README.md`.
-- Added the packet to the demo readiness gate.
-- Marked Ticket 16 shipped in `NEXT_TICKETS.md`.
-
-## Demo Asset Manifest Slice
-
-- Added `docs/DEMO-ASSETS.md`.
-- Documented existing desktop, mobile, and login screenshots.
-- Listed remaining workflow screenshots useful before external submission.
-- Added baseline screenshot files to `npm run demo:readiness`.
-- Marked Ticket 17 shipped in `NEXT_TICKETS.md`.
-
-## Devpost Draft Slice
-
-- Added `docs/DEVPOST-DRAFT.md`.
-- Draft includes project name, tagline, inspiration, what it does, how it was built, challenges, accomplishments, lessons, next steps, built-with list, and demo commands.
-- Linked the draft from README and the submission packet.
-- Added the draft to `npm run demo:readiness`.
-- Marked Ticket 18 shipped in `NEXT_TICKETS.md`.
-
-## Public GitHub and Article Prep Slice
-
-- Added `docs/ARTICLE.md` as a public article draft.
-- Linked the article from README and the submission packet.
-- Expanded README verification copy with the full local proof command set.
-- Added the article to `npm run demo:readiness`.
-- Removed old planning docs from the public tree.
-- Reworded public-facing webhook copy as signed machine-webhook ingestion.
-- Marked Ticket 19 shipped in `NEXT_TICKETS.md`.
-
-## Verification
-
-- `npm run proofticket:receipt -- --help` passed.
-- `npm run proofticket:evidence -- --help` passed.
-- `npm run setup:local` passed with approved permissions for `tsx` IPC.
-- `npm run health` passed against the local dev server.
-- `npm run proofticket:agent` created a pending ticket action from the five-minute demo fixture.
-- `npm run proofticket:receipt` inspected the pending action receipt.
-- `npm run proofticket:action` approved the pending action and created ticket `cmpmuirju0006twnpvuzztnpm`.
-- `npm run proofticket:evidence` exported JSON and Markdown evidence for ticket `cmpmuirju0006twnpvuzztnpm`.
-- `npm run github:webhook:demo` created GitHub PR ticket `cmpmukfke000btwnp3x8pfrua`.
-- `npx prisma validate` passed.
-- `DATABASE_URL=postgresql://... npx prisma validate --schema prisma/schema.postgres.prisma` passed.
-- `docker compose config` passed.
-- `docker compose up -d postgres` started a healthy local Postgres container.
-- `npm run setup:postgres -- --skip-seed` pushed the schema to local Postgres and ran preflight.
-- `docker compose stop postgres` stopped the local Postgres container after verification.
-- `npx prisma generate` regenerated the default SQLite Prisma client after Postgres verification.
-- `npm run proofticket:agent-register -- --help` passed.
-- `npm run proofticket:agent-register -- --owner-email builder@example.com --name "Smoke CLI Agent" --json` created a local agent with a one-time key.
-- `npm run proofticket:agent` created a pending action using the newly registered key.
-- `npm run smoke:redaction` passed.
-- `npx tsc --noEmit` passed.
-- Placeholder/stale-claim scan for `docs/API.md` returned no matches.
-- Full private-name/stale-claim scan across public docs, scripts, source, examples, Prisma, package metadata, and outputs returned no matches.
-- Stale shipped-feature scan for old brand labels and completed roadmap items returned no matches.
-- `npm run mcp:smoke` passed and discovered all four MCP tools.
-- `npm run preflight` passed with expected local placeholder warnings for GitHub OAuth/auth/API secrets.
-- `npm run preflight:production` passed with hosted-alpha-shaped env overrides.
-- `DATABASE_URL=postgresql://... npx prisma validate --schema prisma/schema.postgres.prisma` passed after overriding the default SQLite `DATABASE_URL`.
-- `npm run build` passed with Next.js `15.5.18`.
-- `npm audit --audit-level=moderate --omit=dev` passed with `0 vulnerabilities`.
-- `git diff --check` passed.
-
-## Verification Refresh - 2026-06-03
-
-- Updated public-facing ProofTicket copy to present the repo as a polished prototype instead of a fully launched product.
-- Added `docs/FINISH-UP-A-THON.md` as the explicit finish-up-a-thon packaging brief for the current submission lane.
-- Added the collaboration-origin framing and explicit cofounder / early tester CTA to the README, article draft, Devpost draft, submission packet, and landing page.
-- Tightened `docs/PUBLIC-RELEASE-CHECKLIST.md` to require prototype framing and removal of the old internal product name.
-- Updated `scripts/check-demo-readiness.mjs` so the stale-name scan still catches the old brand without leaving visible direct references in the public repo.
-- direct old-brand grep across the public repo tree returned no matches.
-- `npm run demo:readiness` passed.
-- `npx prisma validate` passed.
-- `npm audit --audit-level=moderate --omit=dev` passed with `0 vulnerabilities`.
-- `npm run build` passed.
-- `git diff --check` passed.
-
-## Note
-
-The default sandbox blocked the Next/PostCSS build worker from binding a local helper port. Running `npm run build` with approved escalated permissions completed successfully.
+Feature branch `codex/proofticket-portable-handoff` contains the reviewed ProofTicket changes requested for GitHub. No production deployment, public release, or external account change occurred. Existing user changes/deletions outside the selected product scope were preserved.

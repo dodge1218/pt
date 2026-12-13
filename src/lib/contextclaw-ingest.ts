@@ -11,7 +11,7 @@ const actorSchema = z.object({
   actorEmail: z.string().email().optional(),
 });
 
-export const contextClawMetadataSchema = z.record(z.unknown()).optional();
+export const contextClawMetadataSchema = z.record(z.string(), z.unknown()).optional();
 
 export const contextClawReceiptSchema = actorSchema.extend({
   ticketId: z.string().min(1),
@@ -184,7 +184,7 @@ export async function ingestContextClawReceipt(req: NextRequest) {
     return NextResponse.json(artifact, { status: 201 });
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: "Validation failed", details: e.errors }, { status: 400 });
+      return NextResponse.json({ error: "Validation failed", details: e.issues }, { status: 400 });
     }
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
@@ -248,7 +248,7 @@ export async function ingestContextClawManifest(req: NextRequest) {
     return NextResponse.json(artifact, { status: 201 });
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: "Validation failed", details: e.errors }, { status: 400 });
+      return NextResponse.json({ error: "Validation failed", details: e.issues }, { status: 400 });
     }
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }

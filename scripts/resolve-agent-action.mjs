@@ -34,9 +34,9 @@ const baseUrl =
   process.env.AUTH_URL ||
   process.env.NEXTAUTH_URL ||
   "http://localhost:3000";
-const secret = args.secret || process.env.PROOFTICKET_AGENT_ACTION_SECRET || process.env.PROOFTICKET_OPENCLAW_SECRET;
-if (!secret) {
-  console.error("PROOFTICKET_AGENT_ACTION_SECRET or PROOFTICKET_OPENCLAW_SECRET is required to resolve an agent action.");
+const sessionCookie = process.env.PROOFTICKET_SESSION_COOKIE;
+if (!sessionCookie) {
+  console.error("PROOFTICKET_SESSION_COOKIE is required; a machine secret cannot authenticate a human action reviewer.");
   process.exit(1);
 }
 
@@ -45,15 +45,12 @@ const payload = {
   ...stdinPayload,
   decision: args.decision || stdinPayload.decision,
   actionId: args.actionId || stdinPayload.actionId,
-  actorEmail: args.actorEmail || stdinPayload.actorEmail || process.env.PROOFTICKET_ACTOR_EMAIL,
-  actorUserId: args.actorUserId || stdinPayload.actorUserId || process.env.PROOFTICKET_ACTOR_USER_ID,
   payload: stdinPayload.payload,
 };
 
 const missing = [];
 if (!payload.decision) missing.push("--decision approve|reject");
 if (!payload.actionId) missing.push("--action-id");
-if (!payload.actorEmail && !payload.actorUserId) missing.push("--actor-email or --actor-user-id");
 if (!["approve", "reject"].includes(payload.decision)) missing.push("--decision must be approve or reject");
 
 if (missing.length > 0) {
@@ -67,7 +64,7 @@ try {
   const response = await fetch(endpoint, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${secret}`,
+      Cookie: sessionCookie,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(compact(payload)),
@@ -108,11 +105,8 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === "--help" || arg === "-h") parsed.help = true;
     else if (arg === "--url") parsed.url = argv[++i];
-    else if (arg === "--secret") parsed.secret = argv[++i];
     else if (arg === "--decision") parsed.decision = argv[++i];
     else if (arg === "--action-id") parsed.actionId = argv[++i];
-    else if (arg === "--actor-email") parsed.actorEmail = argv[++i];
-    else if (arg === "--actor-user-id") parsed.actorUserId = argv[++i];
     else {
       console.error(`Unknown argument: ${arg}`);
       process.exit(1);
@@ -148,20 +142,17 @@ function compact(value) {
 }
 
 function printHelp() {
-  console.log(`Approve or reject a pending ProofTicket agent action through the signed terminal endpoint.
+  console.log(`Approve or reject a pending ProofTicket agent action through an authenticated human session.
 
 Usage:
-  npm run ${commandName} -- --decision approve --action-id <id> --actor-email builder@example.com
-  npm run ${commandName} -- --decision reject --action-id <id> --actor-email builder@example.com
+  npm run ${commandName} -- --decision approve --action-id <id>
+  npm run ${commandName} -- --decision reject --action-id <id>
 
 Revised approval payload can be supplied on stdin:
   echo '{"payload":{"title":"Revised","content":"...","type":"INFO"}}' \\
-    | npm run ${commandName} -- --decision approve --action-id <id> --actor-email builder@example.com
+    | npm run ${commandName} -- --decision approve --action-id <id>
 
 Required env:
-  PROOFTICKET_AGENT_ACTION_SECRET=<shared-secret>
-
-Fallback env:
-  PROOFTICKET_OPENCLAW_SECRET=<shared-secret>
+  PROOFTICKET_SESSION_COOKIE=<authenticated browser session cookie>
 `);
 }

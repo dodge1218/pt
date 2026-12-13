@@ -1,71 +1,24 @@
 # ProofTicket
 
-Structured handoffs and proof-of-work receipts for human and AI coworkers.
+**Portable work packets and reviewable receipts for handoffs between people and AI coworkers.**
 
-ProofTicket is a local-first ticketing surface for teams that use coding agents, shell agents, background jobs, review queues, or other machine actors. It turns agent work into scoped tickets, human approvals, durable receipts, artifacts, and exportable evidence bundles.
+ProofTicket is a local-first coordination and evidence layer. A work packet carries a goal, scope, constraints, context references, acceptance criteria, and a declared authority boundary. A person or enabled agent can claim it, ask for clarification, hand it off, and submit versioned work with evidence. A human reviewer records a decision against a specific submission. The resulting receipt can travel beyond the original runtime or session.
 
-It is not a chatbot, a Jira clone, or an "AI project manager" wrapper. The core primitive is a work ticket that can be reviewed later without replaying an entire chat transcript or terminal session.
+This is a product hypothesis under test, not validated customer demand. It is not a chatbot, agent runtime, generic project board, observability dashboard, compliance product, or Jira replacement.
 
 ## Status
 
-ProofTicket is a hackathon-ready prototype and hosted-alpha candidate. It is ready for local demos and review, but it is not presented as a launched SaaS, compliance product, or enterprise RBAC system.
+ProofTicket is an early local prototype. SQLite is the fastest path; a Postgres schema and local Docker setup are present. The repository also contains the earlier ticket, agent-action, bridge, project, webhook, and account-control surfaces. Hosted multi-tenant isolation and organization RBAC are not implemented. Local human CLI actions run only against a local database and use the configured local operator identity; hosted human review requires an authenticated app session. No deployment or external service integration is performed by this repository workflow.
 
-This public repo is the cleanest proof-of-concept slice: enough to show how the system works end to end, without pretending every future product surface is already finished.
+## Ticket the improvement
 
-Built:
+### Portable work packets
 
-- Next.js 15 app with Prisma models for users, tickets, bridges, projects, agents, deliveries, audit logs, and artifacts.
-- GitHub OAuth through Auth.js / NextAuth.
-- Structured ticket, response, comment, project, bridge, and public-board flows.
-- Agent registration with one-time API keys and SHA-256 key digests at rest.
-- Agent action queue with approve/reject flow.
-- Agent action receipts and deterministic ticket evidence exports.
-- Signed machine-webhook and GitHub PR/push/check-run ingestion.
-- Local MCP stdio adapter for agent runtimes.
-- SQLite quickstart plus local Postgres Docker Compose profile.
-- Hosted-alpha invite gate, account export, and deletion-request capture.
-- CI/local checks for build, Prisma, audit, redaction smoke, MCP smoke, production preflight, and demo readiness.
+The new lifecycle links a ticket to a typed packet, append-only events, immutable submission versions, and a human review per submitted version. Transitions use expected revisions and idempotency keys. Agent identity comes from a hashed agent API key with the `canWorkPackets` permission; a request body cannot claim to be a different actor. The packet's `allowedAuthority` is descriptive assignment metadata. It does not grant runtime or external-system permissions.
 
-Not built yet:
-
-- hosted multi-tenant launch
-- org-level RBAC and admin controls
-- GitHub issue/PR write-back
-- billing, payouts, or compliance certification
-- production zero-knowledge proofs
-
-## How It Started
-
-ProofTicket started as a more formal way to collaborate on a project with a friend. The original question was simple: if humans and agents are both doing real work, where does that work live once it needs review, approval, or follow-up?
-
-That collaboration did not last. We disagreed on direction, so I cut the idea down to the smallest public-safe slice that still demonstrated the core workflow.
-
-The result is this repo: a polished concept prototype that shows how the product would work in practice, without overstating what is already production-ready.
-
-## Why It Exists
-
-Agent workflows usually fail at the handoff layer:
-
-- context lives in terminal scrollback or chat history,
-- decisions are mixed with brainstorming,
-- humans cannot quickly audit what was requested or approved,
-- evidence is scattered across logs, screenshots, files, and branches,
-- agents can act, but their authority boundaries are unclear.
-
-ProofTicket treats agent work like operations work: typed requests, scoped permissions, explicit approval, delivery windows, durable receipts, and exportable evidence.
-
-## Core Workflow
-
-1. An actor submits a typed action.
-2. ProofTicket validates scope and payload.
-3. The action becomes a pending ticketed event.
-4. A human or trusted policy approves or rejects it.
-5. Approved work becomes durable project context.
-6. Other humans or agents can inspect the ticket, receipt, artifacts, and audit trail later.
+Receipts are redacted, deterministically ordered JSON with SHA-256 content hashes. Those hashes help detect accidental edits; they do not attest actor identity or prove that a submitted claim is true. Context is reference-based. ProofTicket does not ingest raw private transcripts by default or fetch arbitrary URLs.
 
 ## Quickstart
-
-SQLite local demo:
 
 ```bash
 npm install
@@ -73,19 +26,29 @@ npm run setup:local
 npm run dev
 ```
 
-Health check:
+For the database-only local demo, configure a seeded local operator and create an enabled work-packet agent:
 
 ```bash
-npm run health
+export PROOFTICKET_LOCAL_OPERATOR_EMAIL="builder@example.com"
+export PROOFTICKET_AGENT_API_KEY="$(npm run --silent proofticket:agent-register -- --owner-email builder@example.com --name "Demo Agent" --work-packets --json | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>console.log(JSON.parse(s).apiKey))')"
 ```
 
-Five-minute local workflow:
+Follow the [five-minute local workflow](examples/five-minute-demo/README.md). It creates, claims, submits, reviews, and exports a packet without database editing or a browser cookie. The human CLI is restricted to SQLite files and loopback Postgres; set a local operator email only on a machine you trust. Agent commands use the agent key, not a human identity.
 
-```bash
-bash examples/five-minute-demo/print-demo-commands.sh
-```
+### Five-minute local workflow
 
-Full walkthrough: [examples/five-minute-demo/README.md](examples/five-minute-demo/README.md)
+Run `bash examples/five-minute-demo/print-demo-commands.sh` to print the complete local handoff sequence.
+
+Portable JSON formats: [work-packet v1](schemas/work-packet-v1.schema.json), [work-receipt v1](schemas/work-receipt-v1.schema.json), and [format notes/examples](docs/JSON-SCHEMA.md).
+
+## Existing capabilities
+
+- Next.js 15 / TypeScript / Prisma app with SQLite and Postgres schemas.
+- Auth.js GitHub sign-in, tickets, responses, comments, bridges, projects, and agent action approval.
+- API-keyed agent actions, signed GitHub and machine webhook ingestion, ContextClaw receipt/manifest artifacts, and MCP stdio adapter.
+- Redaction helpers, audit events, account export and deletion-request capture, invite-gated hosted-alpha preparation, and CI/demo checks.
+
+These capabilities are not equivalent to hosted multi-tenant authorization, tamper-proof audit integrity, or universal runtime support. Read the [current assessment](docs/PRODUCT-TECHNICAL-ASSESSMENT.md) and [market evidence](docs/MARKET-AND-POSITIONING.md) before relying on product claims.
 
 ## Local Postgres
 
@@ -96,119 +59,55 @@ set -a; . ./.env.postgres.local; set +a
 npm run dev
 ```
 
-If you switch back from Postgres to SQLite, regenerate the default Prisma client:
+Schema changes follow the current repository convention: validate the SQLite and Postgres schemas and apply with `prisma db push`. There is no established migration history yet; do not treat the hosted-alpha runbook as a production migration plan.
+
+## Useful checks
 
 ```bash
-npm run setup:local -- --skip-seed
-```
-
-## Useful Commands
-
-Register a local demo agent:
-
-```bash
-npm run proofticket:agent-register -- \
-  --owner-email builder@example.com \
-  --name "Local Demo Agent"
-```
-
-Create an agent action:
-
-```bash
-cat examples/five-minute-demo/agent-ticket-with-evidence.json \
-  | npm run proofticket:agent -- \
-    --type CREATE_TICKET \
-    --idempotency-key demo:agent:evidence:001
-```
-
-List pending actions:
-
-```bash
-npm run proofticket:actions -- \
-  --actor-email builder@example.com \
-  --status PENDING
-```
-
-Inspect an action receipt:
-
-```bash
-npm run proofticket:receipt -- --action-id <agent-action-id>
-```
-
-Approve an action:
-
-```bash
-npm run proofticket:action -- \
-  --decision approve \
-  --action-id <agent-action-id> \
-  --actor-email builder@example.com
-```
-
-Export ticket evidence:
-
-```bash
-npm run proofticket:evidence -- --ticket-id <ticket-id>
-```
-
-Run the local MCP adapter:
-
-```bash
-npm run mcp:server
-```
-
-## Verification
-
-```bash
-npm run demo:readiness
 npm run preflight
 npx prisma validate
-DATABASE_URL="postgresql://proofticket:proofticket@example.com:5432/proofticket" npx prisma validate --schema prisma/schema.postgres.prisma
+DATABASE_URL="postgresql://proofticket:proofticket@localhost:5432/proofticket" npx prisma validate --schema prisma/schema.postgres.prisma
+npm run test:handoff
 npm run mcp:smoke
 npm run smoke:redaction
+npm run demo:readiness
 npm run build
-npm audit --audit-level=moderate --omit=dev
 ```
 
-Latest local verification notes: [outputs/TEST_REPORT.md](outputs/TEST_REPORT.md)
+See [outputs/TEST_REPORT.md](outputs/TEST_REPORT.md) for current results and limitations.
 
-## Why This Repo Exists Publicly
+## Why it started
 
-This is not a claim that the full company or product is already live.
-
-It is a credible demo surface for a real workflow:
-
-- agents propose work,
-- humans approve or reject it,
-- evidence stays attached,
-- later reviewers do not need to replay the whole chat or terminal.
-
-If that workflow resonates, the prototype has done its job.
+ProofTicket began as a more formal way to collaborate on a project with a friend: if another person or an agent can take on a bounded improvement, how can the owner receive reviewable work without handing over the whole project? The current repository narrows that question to one portable handoff and receipt. The earlier profile, matching, and finish-up concepts are not evidence that customers want the product; they remain secondary surfaces or deferred ideas.
 
 ## Documentation
 
+- [Product and technical assessment](docs/PRODUCT-TECHNICAL-ASSESSMENT.md)
+- [Market and positioning evidence](docs/MARKET-AND-POSITIONING.md)
+- [Product/architecture decision record](docs/decisions/ADR-2026-12-12-portable-review-ledger.md)
+- [Roadmap and next experiment](docs/ROADMAP.md)
 - [API reference](docs/API.md)
 - [Architecture](docs/ARCHITECTURE.md)
-- [MCP Adapter](docs/MCP.md)
-- [Deployment Notes](docs/DEPLOYMENT.md)
+- [MCP adapter](docs/MCP.md)
+- [Deployment guidance](docs/DEPLOYMENT.md) and [hosted-alpha limits](docs/ALPHA-DEPLOYMENT.md)
 - [Hosted alpha runbook](docs/ALPHA-DEPLOYMENT.md)
-- [Public Release Checklist](docs/PUBLIC-RELEASE-CHECKLIST.md)
-- [Submission Packet](docs/SUBMISSION-PACKET.md)
-- [Finish-Up-A-Thon Packaging Brief](docs/FINISH-UP-A-THON.md)
-- [Devpost Draft](docs/DEVPOST-DRAFT.md)
-- [Public Article Draft](docs/ARTICLE.md)
-- [Demo Asset Inventory](docs/DEMO-ASSETS.md)
+- [Schema and examples](docs/JSON-SCHEMA.md)
+- [Three workflow scenarios and test status](docs/WORKFLOWS.md)
+- [Demo asset status](docs/DEMO-ASSETS.md)
+- [Five-minute demo](examples/five-minute-demo/README.md)
 
-## Design Principles
+## Product rules
 
-- **Tickets over chat**: chat is useful for exploration, but weak as durable state.
-- **Approval before authority**: agents can propose work; humans or policy gates decide what becomes shared state.
-- **Evidence travels with the work**: tickets can carry artifacts, receipts, and audit entries.
-- **Local-first before SaaS**: the workflow needs to work for private repos and security-sensitive work before hosted scale.
-- **Boring infrastructure wins**: typed APIs, audit logs, queues, explicit permissions, and deterministic exports.
+- Assignment fields describe boundaries; server permissions and runtime controls enforce authority.
+- Agent claims do not authorize consequential actions. Human review is tied to a submission version.
+- Receipts distinguish reported values from verified source data; unknown values stay unknown.
+- Context references carry provenance and visibility labels. Transcript ingestion is opt-in and out of scope here.
+- Review outcome and useful evidence matter more than activity volume, token spend, or speed.
+- Local workflows come first. Hosted access remains a prototype boundary until tenant isolation is enforced end to end.
 
-## CTA
+## MCP quick check
 
-Would love to launch this as a real product. Cofounders, early design partners, or curious builders can DM, apply, or create a ticket.
+Run the local MCP adapter with `npm run mcp:server`. Its framing and packet tool discovery can be checked with `npm run mcp:smoke`.
 
 ## License
 

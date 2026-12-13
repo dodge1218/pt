@@ -32,13 +32,13 @@ const names = tools.map((tool) => tool.name).sort();
 const expected = [
   "proofticket_attach_artifact",
   "proofticket_create_action",
-  "proofticket_list_actions",
-  "proofticket_resolve_action",
+  "proofticket_work_packet",
 ];
 
 for (const name of expected) {
   if (!names.includes(name)) fail(`Missing tool: ${name}`);
 }
+if (names.includes("proofticket_resolve_action")) fail("MCP must not expose machine-identity human review.");
 
 console.log(JSON.stringify({ ok: true, tools: names }, null, 2));
 

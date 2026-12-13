@@ -97,7 +97,7 @@ export async function POST(
     return NextResponse.json(comment, { status: 201 });
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: "Validation failed", details: e.errors }, { status: 400 });
+      return NextResponse.json({ error: "Validation failed", details: e.issues }, { status: 400 });
     }
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }

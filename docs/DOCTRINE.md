@@ -1,179 +1,51 @@
 # ProofTicket Doctrine
 
-Status: active
-Updated: 2026-05-25
+Status: active product hypothesis, local prototype. Updated: 2026-12-12.
 
-## North Star
+## North star
 
-ProofTicket is the ticket layer for AI coworking. It turns chaotic human/agent work into durable, reviewable, auditable project context.
+Make one unit of work portable and reviewable when it moves between a person, a coding or shell agent, a background job, and a tool. The recipient should understand the assignment, scope, context, authority declaration, status, evidence, decisions, and next action without replaying the original chat or terminal transcript.
 
-The product wins when a collaborator can answer these questions without opening the original chat or terminal:
+The initial wedge is a work packet with versioned output, human review, and a durable receipt. It is a hypothesis to test with builders, not validated demand or a claim of unique differentiation.
 
-- What was the ask?
-- Who or what worked on it?
-- What evidence was produced?
-- What context was used?
-- What did it cost?
-- What was accepted?
-- Why did the reviewer decide that?
-- What should happen next?
+## Product rules
 
-## Product Rules
+1. A packet has a typed goal, boundaries, acceptance criteria, context references, recipient, and next action.
+2. Server-side permissions—not agent claims or packet text—decide who can read or change shared state.
+3. Agent submissions do not approve themselves. Human review identifies the exact submission version and rationale.
+4. Corrections append a new version; prior evidence and decisions remain linked.
+5. Every state mutation is attributable, revision-checked, and idempotent.
+6. Context is selected and reference-based. Do not ingest private transcripts by default.
+7. Metrics are recorded only with provenance. Unknown stays unknown; cost and activity are not contribution quality.
+8. Review outcome, evidence completeness, rework, and useful clarification matter more than speed, messages, or tokens.
+9. Local-first workflows come before hosted scale. Invite gating is not tenant isolation or enterprise RBAC.
+10. Untrusted ticket, artifact, and context content cannot grant authority. Never render untrusted HTML unsafely or fetch arbitrary references.
+11. Public material must separate working prototype behavior from assumptions and planned behavior.
 
-1. Tickets over chat.
-2. Artifacts over prompt blobs.
-3. Receipts over vague usage claims.
-4. Human approval before durable shared state unless a trusted policy explicitly says otherwise.
-5. Agent authorship is always labeled.
-6. Context is selected, not dumped.
-7. Cost is visible, not buried.
-8. Reviewer outcome matters more than activity volume.
-9. Public demos must be clean of private strategy, secrets, local paths, and private framework material.
-10. Local-first proof comes before hosted scale.
+## Boundaries
 
-## System Boundaries
+ProofTicket owns work packets attached to tickets, their event history, immutable submissions, human reviews, artifacts, and receipt export. Existing tickets, bridges, projects, agent action approval, deliveries, and audit events remain in the app.
 
-ProofTicket owns:
+Runtimes own execution, sandboxing, tools, session histories, spend metering, and external permissions. Receipt/context systems own source observations. ProofTicket links to references and carries provenance; it does not silently scrape transcripts, launch agents, enforce external budgets, or infer work quality from token use.
 
-- tickets,
-- responses,
-- comments,
-- bridges,
-- projects,
-- agent action queues,
-- approvals,
-- artifacts,
-- delivery,
-- audit logs,
-- evidence bundle export.
+`allowedAuthority` is descriptive packet metadata in this prototype. Agent API key permission and server-side scope checks govern ProofTicket actions; the packet does not grant shell, GitHub, or deployment access.
 
-Receipt providers own:
+## Receipt doctrine
 
-- context manifests,
-- spend receipts,
-- token/cost summaries,
-- context saved estimates,
-- budget and waste signals,
-- future signed or ZK proof inputs.
+V1 practical record: versioned JSON packet, append-only events, submission versions, review decision, evidence references, redaction, deterministic ordering, and SHA-256 content hashes. Hashes detect accidental changes; they do not provide cryptographic identity, non-repudiation, or proof that evidence claims are true.
 
-Agent runtimes own:
+Possible later integrity work—only with a clear threat model and user need—includes signed source receipts or a tamper-evident event chain. Selective disclosure or zero-knowledge proofs are not a prerequisite and are not a current product claim.
 
-- execution runtimes,
-- terminal workflows,
-- agent sessions,
-- local operator control,
-- session imports,
-- budget/routing ledgers.
+## Identity and contribution
 
-ProofTicket should integrate with those systems through explicit APIs, webhooks, manifests, and artifacts. It should not scrape private terminal state or depend on a hidden transcript to make core flows understandable.
+The repository already contains profile, matching, and proof-card work. Those are secondary to the handoff lifecycle. Profile counts, model/runtime labels, token totals, spend, and context-saved estimates must be visibly sourced and must never imply contribution quality. Do not invent precision when a provider does not report a value.
 
-## Proof Doctrine
+Do not add payouts, refunds, rankings, or contributor scores to the first trusted workflow. If later research supports allocation features, use accepted outputs, evidence, and reviewer rationale; never raw hours, messages, confidence, or spend alone.
 
-The proof layer should be incremental.
+## Review flow
 
-V1: practical auditability.
+Keep the first review fast: inspect the latest submission and criteria, record rationale and criterion outcomes, choose accept/partial/request changes/reject/escalate, and state the next action. An accepted review applies to one version only. A revision creates a new submission. A stale review, duplicate delivery, or competing decision must not silently overwrite the prior result.
 
-- JSON receipts.
-- Ticket artifacts.
-- Audit rows.
-- Deterministic evidence bundle export.
-- Hashes where cheap and useful.
-- Human-readable markdown summaries.
+## Build and evidence discipline
 
-V2: stronger integrity.
-
-- Hash-chained receipts.
-- Signed agent/session receipts.
-- GitHub commit/PR/check artifacts.
-- Replayable acceptance decisions.
-
-V3: privacy-preserving proofs.
-
-- ZK or selective disclosure proofs for claims such as budget adherence, accepted contribution, and non-duplication.
-- Do not block the product on this.
-
-## Fair Contribution Doctrine
-
-ProofTicket can support refunds or payouts, but money movement is not the first implementation. The first implementation is defensible allocation logic over receipts and review outcomes.
-
-Contributor credit should be based on:
-
-- accepted output,
-- artifact quality,
-- reviewer outcome,
-- non-duplicative progress,
-- budget adherence,
-- efficient context use,
-- useful clarification,
-- risk reduction,
-- reproducibility.
-
-Contributor credit should not be based on:
-
-- raw hours alone,
-- token spend alone,
-- number of messages,
-- number of questions,
-- agent confidence,
-- unreviewed claims.
-
-Clarifying questions are not inherently waste. A good question that prevents wrong work is valuable. Repeated or avoidable questions that ignore the ticket context should reduce efficiency score.
-
-## Demo Doctrine
-
-The public demo should show one serious workflow end to end:
-
-1. A project ticket is created with acceptance criteria.
-2. An agent submits a proposed action with evidence.
-3. The human reviews the pending action.
-4. Approval creates durable ticket state.
-5. A spend/context receipt is attached.
-6. The audit page shows control-plane events.
-7. An evidence bundle exports the ticket, responses, artifacts, receipts, and audit history.
-
-Avoid abstract dashboards with fake metrics. Show actual objects moving through the system.
-
-## Devpost Doctrine
-
-For the GitHub Copilot finish-an-old-project challenge, ProofTicket should be framed as:
-
-> Structured handoffs and proof-of-work receipts for human and AI coworkers.
-
-The finish should emphasize that the old project already had real bones and was brought to a coherent demo:
-
-- old stale PRD corrected,
-- local setup made reliable,
-- agent tickets and approvals demonstrated,
-- spend/context receipts wired into tickets,
-- evidence export added,
-- README and demo path made public-safe.
-
-Do not overclaim:
-
-- no live payout automation,
-- no hosted enterprise governance,
-- no production ZK,
-- no guaranteed fraud prevention.
-
-Claim the real thing: local-first, auditable AI coworking tickets with receipts.
-
-## Naming
-
-Public product name: ProofTicket.
-
-Feature or demo name: ProofTicket.
-
-Avoid making ProofTicket a separate product unless the implementation grows beyond ProofTicket. For now, ProofTicket is the proof/receipts/fair allocation layer inside ProofTicket.
-
-## Build Discipline
-
-Ship one ticket at a time:
-
-1. Read existing schema/routes before adding abstractions.
-2. Prefer existing app patterns.
-3. Keep local demo runnable.
-4. Add or update docs with every workflow change.
-5. Run `npm run preflight`, `npx prisma validate`, `npm run build`, and audit.
-6. Run `npm run demo:readiness` before any public demo or submission.
-7. Update `outputs/TEST_REPORT.md`.
-8. Do not introduce private names, secrets, or local-only strategy into public demo artifacts.
+Read the actual schema and routes before adding abstractions. Keep SQLite and Postgres paths working. Use one validation and transition service across HTTP, CLI, and MCP. Test real database transitions, authorization boundaries, idempotency, redaction, determinism, and rejection paths. Record exact check results and infrastructure limitations; do not imply deployment, certification, demand, or tamper-proof integrity from local tests.

@@ -1,170 +1,51 @@
-# ARCHITECTURE.md — Technical Architecture
+# ProofTicket Architecture
 
-## Stack
+Status: describes the checked local prototype as of 2026-12-12. See the [product/technical assessment](PRODUCT-TECHNICAL-ASSESSMENT.md) for current verified gaps and the [ADR](decisions/ADR-2026-12-12-portable-review-ledger.md) for scope choices.
 
-| Layer | Technology | Why |
-|-------|-----------|-----|
-| Framework | Next.js 15 (App Router) | SSR, API routes, React Server Components. DSB approved. |
-| Database | PostgreSQL via Supabase | Free tier, realtime, auth integration |
-| ORM | Prisma | Type-safe, migrations, DSB approved |
-| Auth | NextAuth.js v5 | GitHub OAuth primary, email magic link secondary |
-| UI | shadcn/ui + Tailwind CSS 4 | DSB approved, accessible, customizable |
-| AI Inference | Groq (summaries) + Gemini (analysis) | Free/cheap, fast |
-| Realtime | Supabase Realtime | Live ticket updates, notifications |
-| Search | Meilisearch (self-hosted) | Fast, typo-tolerant, free |
-| Deployment | Vercel | Zero-config, edge functions, free tier |
+## Layers
 
-## Database Schema (Prisma)
+- **Next.js UI and routes:** Auth.js sessions for humans, bearer API keys for agents, and signed secrets for specific incoming integrations.
+- **Prisma persistence:** existing tickets remain the anchor. `WorkPacket` holds the current versioned summary/state, `WorkEvent` records append-only transitions, `WorkSubmission` records immutable versioned output, and `WorkReview` records the human decision for one submission.
+- **Shared lifecycle service (`src/lib/handoff.ts`):** Zod validation, scope checks, transition rules, optimistic revision checks, idempotency, redaction, and deterministic receipt construction. HTTP, CLI, and MCP use the same service or route.
+- **Portable formats:** JSON Schema v1 for packet inputs and receipt outputs. Context and evidence are references with visibility/provenance metadata; ProofTicket does not fetch arbitrary URLs.
+- **Adapters:** local CLI for packet create/inspect/claim/clarify/answer/handoff/submit/review/abandon/export; stdio MCP for agent inspect/claim/clarify/handoff/submit/abandon/export; existing GitHub/webhook/ContextClaw ingestion remains separate.
 
-### Core Models
-- **User**: profile, auth, preferences, thinking profile
-- **Ticket**: structured communication unit (decision, info, public, private)
-- **Response**: positioned reply to a ticket
-- **Comment**: thread on a response
-- **Friendship**: bidirectional connections between users
-- **AgentProxy**: agent-to-user mapping with approval rules
-- **ThinkingProfile**: Pattern-derived cognitive style data
-- **Match**: cofounder match suggestions with rationale
+## Packet transitions
 
-### Key Design Decisions
-1. **Tickets over messages.** Every communication has a type, a structure, and a lifecycle.
-2. **Responses are positioned.** Not just "reply" — you take a position (agree, disagree, propose alternative).
-3. **Agent actions are always attributed.** Every agent-created ticket/response has a `createdByAgent` flag and links to the approving human.
-4. **Public by default, private by choice.** Public tickets are the social layer. Private tickets are the coordination layer.
-5. **ProofTicket delivery is per-user.** Each user has active windows. System queues delivery for optimal timing.
-
-## API Design
-
-### REST Endpoints
-```
-# Auth
-POST   /api/auth/[...nextauth]    — NextAuth handlers
-
-# Tickets
-GET    /api/tickets                — list (filterable: type, status, author, public/private)
-POST   /api/tickets                — create
-GET    /api/tickets/:id            — detail with responses, comments
-PATCH  /api/tickets/:id            — edit (title, content, status, type)
-DELETE /api/tickets/:id            — soft delete (author only)
-
-# Responses
-POST   /api/tickets/:id/responses  — respond to ticket
-PATCH  /api/responses/:id          — edit response
-DELETE /api/responses/:id          — soft delete
-
-# Comments
-POST   /api/responses/:id/comments — comment on response
-GET    /api/responses/:id/comments — list comments
-
-# Users / Profiles
-GET    /api/users/:id              — public profile
-PATCH  /api/users/me               — update own profile
-GET    /api/users/:id/tickets      — user's public tickets
-GET    /api/users/me/feed          — personalized feed
-
-# Social
-POST   /api/friends/request        — send friend request
-POST   /api/friends/accept         — accept request
-GET    /api/friends                 — list friends
-DELETE /api/friends/:id            — remove friend
-
-# Agent API
-POST   /api/agent/tickets          — agent creates ticket (requires approval)
-POST   /api/agent/responses        — agent drafts response (queued)
-GET    /api/agent/queue             — pending agent actions for approval
-POST   /api/agent/approve/:id      — human approves agent action
-POST   /api/agent/reject/:id       — human rejects agent action
-
-# Matching
-GET    /api/matches                 — get match suggestions
-POST   /api/matches/:id/connect    — initiate connection from match
-GET    /api/matches/profile         — your thinking profile
-POST   /api/matches/profile/refresh — re-analyze thinking patterns
-
-# ProofTicket
-GET    /api/proofticket/queue            — your pending deliveries
-PATCH  /api/proofticket/preferences      — update delivery windows
+```text
+READY -> CLAIMED -> CLARIFICATION_REQUESTED -> CLAIMED -> SUBMITTED
+  ^         |                                          |
+  |         +-> HANDED_OFF -> READY                    +-> ACCEPTED
+  |                                                    +-> PARTIALLY_ACCEPTED
+  +----------- REQUEST_CHANGES <- REVIEWED             +-> REVISION_REQUESTED
+                                                       +-> REJECTED
+                                                       +-> ESCALATED
+Any active state may become ABANDONED or EXPIRED under its rules.
 ```
 
-### Webhook Endpoints (incoming)
-```
-POST   /api/webhooks/github        — GitHub events → auto-create info tickets
-POST   /api/webhooks/telegram      — Telegram messages → ticket creation
-POST   /api/webhooks/mcp           — MCP tool calls
-POST   /api/webhooks/a2a           — A2A agent discovery
-```
+Every mutation has an expected revision. A stable idempotency key is unique per packet; reusing it with changed input or actor is a conflict. A submission creates the next immutable version. One review may be recorded per version. Review uses a compare-and-set packet state update in the same transaction; concurrent conflicting reviews have one winner. Expiry is written on the next attempted transition after the deadline, so no background expiry SLA is implied.
 
-## Directory Structure
-```
-proofticket/
-├── docs/                     # Product + technical docs
-│   ├── DOCTRINE.md
-│   ├── ARTICLE.md
-│   ├── DEVPOST-DRAFT.md
-│   ├── PUBLIC-RELEASE-CHECKLIST.md
-│   └── ARCHITECTURE.md
-├── prisma/
-│   └── schema.prisma         # Database schema
-├── src/
-│   ├── app/
-│   │   ├── layout.tsx        # Root layout
-│   │   ├── page.tsx          # Landing page
-│   │   ├── (auth)/
-│   │   │   ├── login/page.tsx
-│   │   │   └── register/page.tsx
-│   │   ├── (app)/
-│   │   │   ├── layout.tsx    # App shell (sidebar, nav)
-│   │   │   ├── dashboard/page.tsx
-│   │   │   ├── tickets/
-│   │   │   │   ├── page.tsx          # Ticket list
-│   │   │   │   ├── new/page.tsx      # Create ticket
-│   │   │   │   └── [id]/page.tsx     # Ticket detail
-│   │   │   ├── public/page.tsx       # Public board
-│   │   │   ├── profile/
-│   │   │   │   ├── page.tsx          # Own profile
-│   │   │   │   └── [id]/page.tsx     # Other's profile
-│   │   │   ├── friends/page.tsx
-│   │   │   ├── matches/page.tsx      # Cofounder matching
-│   │   │   ├── agent/
-│   │   │   │   ├── queue/page.tsx    # Agent approval queue
-│   │   │   │   └── settings/page.tsx
-│   │   │   └── settings/page.tsx
-│   │   └── api/
-│   │       ├── auth/[...nextauth]/route.ts
-│   │       ├── tickets/route.ts
-│   │       ├── tickets/[id]/route.ts
-│   │       ├── tickets/[id]/responses/route.ts
-│   │       ├── responses/[id]/comments/route.ts
-│   │       ├── users/route.ts
-│   │       ├── friends/route.ts
-│   │       ├── agent/route.ts
-│   │       ├── matches/route.ts
-│   │       ├── proofticket/route.ts
-│   │       └── webhooks/route.ts
-│   ├── components/
-│   │   ├── ui/               # shadcn components
-│   │   ├── ticket-card.tsx
-│   │   ├── ticket-form.tsx
-│   │   ├── response-form.tsx
-│   │   ├── profile-card.tsx
-│   │   ├── match-card.tsx
-│   │   ├── agent-queue.tsx
-│   │   ├── proofticket-indicator.tsx
-│   │   └── public-board.tsx
-│   ├── lib/
-│   │   ├── prisma.ts         # Prisma client singleton
-│   │   ├── auth.ts           # NextAuth config
-│   │   ├── proofticket.ts         # Delivery timing engine
-│   │   ├── agent.ts          # Agent proxy logic
-│   │   ├── matching.ts       # Cognitive pattern matching engine
-│   │   └── ai.ts             # AI inference (Groq/Gemini)
-│   └── types/
-│       └── index.ts          # Shared TypeScript types
-├── public/
-│   └── ...
-├── package.json
-├── tsconfig.json
-├── tailwind.config.ts
-├── next.config.ts
-└── .env.example
-```
+## Authority and identity
+
+- Human HTTP actors derive from the signed Auth.js session.
+- Agent HTTP/MCP actors derive from an API key digest lookup and require `canWorkPackets`.
+- Human CLI is a local operator convenience; it only works with a local SQLite file or loopback Postgres URL and a configured operator email. Local DB access is an OS trust boundary, not hosted auth.
+- Review is human-only. The approval API no longer trusts caller-supplied actor identity paired with a shared secret.
+- Packet `allowedAuthority`, budgets, and runtime identifiers are declarative/reported fields. They do not grant shell/GitHub/deployment authority or meter actual spend.
+- Ticket reads check ticket visibility, owner, accepted friendship where applicable, and bridge membership. Project API reads require project owner/contributor membership and filter ticket contents by ticket visibility.
+
+There is no tenant/organization model. Invite gating is not tenant isolation. Do not deploy this as a multi-tenant service based on the present route boundaries.
+
+## Persistence and deployment
+
+SQLite is the default schema and local path. `schema.postgres.prisma` duplicates the model set for Postgres. The project currently relies on `prisma db push` and has no checked Prisma migration history; the two schemas validate, but a production migration/rollback plan remains work. Review SQL and create provider-specific migrations before any hosted upgrade.
+
+Receipt hashes use canonical JSON serialization of packet submission content; receipt JSON sorts events by timestamp and id and submissions by version. Hashes detect content changes but are not signatures, a hash chain, or proof of identity or truth. Existing account export is a separate export path and has its own PII/determinism limitations.
+
+## Privacy and operational limits
+
+- Stored strings are run through the existing redaction helper before packet/event/submission persistence and export.
+- Context is never fetched by packet create/export. References may still point to private data; visibility labels are caller declarations and need recipient-side enforcement.
+- Webhook secrets authenticate integrations but integration-specific actor attribution and replay/idempotency must be reviewed independently.
+- Rate limiting is process-local and may rely on forwarded address headers; it is not distributed abuse protection.
+- No external write-back, runtime launcher, remote session capture, budget enforcement, tenant RBAC, signature verification of agent receipts, or compliance control is claimed.

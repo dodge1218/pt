@@ -1,0 +1,13 @@
+{
+  "expectedRevision": 2,
+  "submissionVersion": 1,
+  "decision": "ACCEPT",
+  "rationale": "The submitted work and evidence satisfy the acceptance criteria.",
+  "criteriaResults": [
+    {
+      "criterion": "Only ticket owners and authorized bridge members can read private responses and comments.",
+      "outcome": "accept"
+    }
+  ],
+  "nextAction": "Close the handoff and retain the receipt with the change."
+}

@@ -401,7 +401,9 @@ Acceptance:
 
 ## Ticket 20: Finish-Up-A-Thon Packaging
 
-Status: in progress as finish-up-a-thon submission slice.
+Status: submitted as finish-up-a-thon submission slice.
+
+Published DEV article: https://dev.to/vonb/proofticket-turning-agent-work-into-reviewable-agent-tickets-3ld5
 
 Goal: make the repo read clearly as a revived, intentionally finished old project without drifting into the wrong hackathon framing.
 
@@ -409,16 +411,27 @@ Build:
 
 - [x] capture the explicit finish-up-a-thon prompt/context inside the repo
 - [x] audit existing submission surfaces against the local repo and public `ProofTicket` naming
-- [ ] add a dedicated finish-up-a-thon packaging brief that consolidates story, claims boundary, asset needs, and next submission steps
+- [x] add a dedicated finish-up-a-thon packaging brief that consolidates story, claims boundary, asset needs, and next submission steps
+- [x] verify live DEV Challenge / Finish-Up-A-Thon rules and record the source URLs
+- [x] convert the generic Devpost draft into the actual DEV challenge post template
+- [x] run adversarial review for rules, eligibility, positioning, overclaims, and leakage
+- [x] add durable context for old ideas, core structure, contest-window finish arc, and ideal additions
+- [x] confirm with the project owner that ProofTicket is still the final topic before publish
+- [x] confirm with the project owner that the GitHub Copilot paragraph is accurate before publish; prompt asks for it, and the owner confirmed material Copilot use across the initial build pass and finish-up pass
+- [ ] capture or intentionally skip final ticket/detail/receipt/video assets
+- [x] add custom before/after thumbnail asset for the comeback story
 - [ ] refresh README/docs links so this lane is easy to find from the repo root
+- [ ] rerun verification after final copy/assets
 - [ ] keep local verification and public naming clean after edits
 
 Acceptance:
 
-- [ ] no wrong-hackathon framing in the active ProofTicket submission path
-- [ ] finish-up-a-thon story is documented in one obvious place
+- [x] no wrong-hackathon framing in the active ProofTicket submission path
+- [x] finish-up-a-thon story is documented in one obvious place
 - [ ] public name stays ProofTicket consistently across public-facing materials
 - [ ] repo docs stay aligned on prototype-not-fully-launched positioning
+- [x] public paste copy has no internal checklist/rules/process material
+- [x] current public paste copy passes public-submission-preflight grep
 
 ## Build Rule
 

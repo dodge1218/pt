@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "work-receipt-v1.schema.json",
+  "title": "ProofTicket Work Receipt v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "ticket", "packet", "events", "submissions", "nextAction", "integrity"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "ticket": {
+      "type": "object",
+      "required": ["id", "title", "description", "createdAt"],
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "packet": { "$ref": "work-packet-v1.schema.json" },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "actor", "idempotencyKey", "payload", "createdAt"],
+        "properties": {
+          "type": { "enum": ["CREATED", "CLAIMED", "CLARIFICATION_REQUESTED", "CLARIFICATION_ANSWERED", "HANDED_OFF", "SUBMITTED", "REVIEWED", "ABANDONED", "EXPIRED"] },
+          "actor": {
+            "type": "object",
+            "required": ["kind", "id"],
+            "properties": { "kind": { "enum": ["HUMAN", "AGENT", "SYSTEM"] }, "id": { "type": "string" } }
+          },
+          "idempotencyKey": { "type": "string" },
+          "payload": {},
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "submissions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["version", "actor", "summary", "done", "notDone", "contentHash", "review"],
+        "properties": {
+          "version": { "type": "integer", "minimum": 1 },
+          "actor": { "type": "object", "required": ["kind", "id"], "properties": { "kind": { "enum": ["HUMAN", "AGENT"] }, "id": { "type": "string" } } },
+          "runtime": { "type": ["string", "null"] },
+          "provider": { "type": ["string", "null"] },
+          "model": { "type": ["string", "null"] },
+          "sessionId": { "type": ["string", "null"] },
+          "summary": { "type": "string" },
+          "done": { "type": "string" },
+          "notDone": { "type": "string" },
+          "outputReferences": { "type": "array" },
+          "evidenceReferences": { "type": "array" },
+          "provenance": { "type": "object" },
+          "reportedMetrics": { "type": "object", "description": "Reported values only. Missing fields mean not reported; they are not inferred." },
+          "contentHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "review": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "required": ["decision", "rationale", "reviewerUserId", "createdAt"],
+                "properties": {
+                  "decision": { "enum": ["ACCEPT", "PARTIAL", "REQUEST_CHANGES", "REJECT", "ESCALATE"] },
+                  "rationale": { "type": "string" },
+                  "criteriaResults": { "type": "array" },
+                  "nextAction": { "type": ["string", "null"] },
+                  "reviewerUserId": { "type": "string" },
+                  "createdAt": { "type": "string", "format": "date-time" }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "nextAction": { "type": ["string", "null"] },
+    "integrity": {
+      "type": "object",
+      "required": ["algorithm", "note"],
+      "properties": {
+        "algorithm": { "const": "sha256" },
+        "note": { "type": "string", "description": "A content digest is not cryptographic proof of actor identity or database integrity." }
+      }
+    }
+  }
+}

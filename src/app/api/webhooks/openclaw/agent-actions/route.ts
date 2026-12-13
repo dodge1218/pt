@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { writeAuditLog } from "@/lib/audit";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -13,15 +14,11 @@ const actionSchema = z.discriminatedUnion("decision", [
   z.object({
     decision: z.literal("approve"),
     actionId: z.string().min(1),
-    actorUserId: z.string().optional(),
-    actorEmail: z.string().email().optional(),
-    payload: z.union([z.string(), z.record(z.unknown())]).optional(),
+    payload: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
   }),
   z.object({
     decision: z.literal("reject"),
     actionId: z.string().min(1),
-    actorUserId: z.string().optional(),
-    actorEmail: z.string().email().optional(),
   }),
 ]);
 
@@ -40,7 +37,7 @@ const ticketPayloadSchema = z.object({
     title: z.string().min(1).max(200),
     uri: z.string().max(2000).optional(),
     summary: z.string().max(2000).optional(),
-    metadata: z.record(z.unknown()).optional(),
+    metadata: z.record(z.string(), z.unknown()).optional(),
     provider: z.string().max(80).optional(),
     model: z.string().max(120).optional(),
     inputTokens: z.coerce.number().int().nonnegative().optional(),
@@ -71,22 +68,11 @@ export async function GET(req: NextRequest) {
   });
   if (rateLimit) return rateLimit;
 
-  const webhookSecret = getAgentActionSecret();
-  const authHeader = req.headers.get("authorization");
-  if (!webhookSecret || authHeader !== `Bearer ${webhookSecret}`) {
+  const session = await auth();
+  if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-
-  const actor = await resolveActor(
-    req.nextUrl.searchParams.get("actorUserId") || undefined,
-    req.nextUrl.searchParams.get("actorEmail") || undefined
-  );
-  if (!actor) {
-    return NextResponse.json(
-      { error: "actorUserId or actorEmail must identify an existing user" },
-      { status: 400 }
-    );
-  }
+  const actor = { id: session.user.id };
 
   const rawStatus = req.nextUrl.searchParams.get("status") || "PENDING";
   const status = rawStatus.toUpperCase();
@@ -131,21 +117,14 @@ export async function POST(req: NextRequest) {
   });
   if (rateLimit) return rateLimit;
 
-  const webhookSecret = getAgentActionSecret();
-  const authHeader = req.headers.get("authorization");
-  if (!webhookSecret || authHeader !== `Bearer ${webhookSecret}`) {
+  const session = await auth();
+  if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   try {
     const data = actionSchema.parse(await req.json());
-    const actor = await resolveActor(data.actorUserId, data.actorEmail);
-    if (!actor) {
-      return NextResponse.json(
-        { error: "actorUserId or actorEmail must identify an existing user" },
-        { status: 400 }
-      );
-    }
+    const actor = { id: session.user.id };
 
     const action = await prisma.agentAction.findUnique({
       where: { id: data.actionId },
@@ -224,30 +203,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(result);
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: "Validation failed", details: e.errors }, { status: 400 });
+      return NextResponse.json({ error: "Validation failed", details: e.issues }, { status: 400 });
     }
     return NextResponse.json({ error: e instanceof Error ? e.message : "Internal server error" }, { status: 500 });
   }
-}
-
-async function resolveActor(actorUserId?: string, actorEmail?: string) {
-  if (actorUserId) {
-    const user = await prisma.user.findUnique({
-      where: { id: actorUserId },
-      select: { id: true },
-    });
-    if (user) return user;
-  }
-
-  if (actorEmail) {
-    const user = await prisma.user.findUnique({
-      where: { email: actorEmail },
-      select: { id: true },
-    });
-    if (user) return user;
-  }
-
-  return null;
 }
 
 async function executeAgentAction(actionId: string, approverId: string) {
@@ -493,8 +452,4 @@ function normalizeTags(tags: unknown) {
     }
   }
   return "[]";
-}
-
-function getAgentActionSecret() {
-  return process.env.PROOFTICKET_AGENT_ACTION_SECRET || process.env.PROOFTICKET_OPENCLAW_SECRET;
 }

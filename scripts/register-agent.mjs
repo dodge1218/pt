@@ -27,6 +27,7 @@ try {
       canCreateTickets: args.canCreateTickets,
       canRespond: args.canRespond,
       canComment: args.canComment,
+      canWorkPackets: args.canWorkPackets,
       requiresApproval: args.requiresApproval,
     },
   });
@@ -42,6 +43,7 @@ try {
         canCreateTickets: agent.canCreateTickets,
         canRespond: agent.canRespond,
         canComment: agent.canComment,
+        canWorkPackets: agent.canWorkPackets,
         requiresApproval: agent.requiresApproval,
       }),
     },
@@ -60,6 +62,7 @@ try {
       canCreateTickets: agent.canCreateTickets,
       canRespond: agent.canRespond,
       canComment: agent.canComment,
+      canWorkPackets: agent.canWorkPackets,
       requiresApproval: agent.requiresApproval,
     },
     message: "Agent registered. Store this apiKey now; only its SHA-256 digest is retained.",
@@ -118,6 +121,7 @@ function parseArgs(argv) {
     canCreateTickets: true,
     canRespond: true,
     canComment: true,
+    canWorkPackets: false,
     requiresApproval: true,
   };
 
@@ -132,6 +136,7 @@ function parseArgs(argv) {
     else if (arg === "--no-create-tickets") parsed.canCreateTickets = false;
     else if (arg === "--no-respond") parsed.canRespond = false;
     else if (arg === "--no-comment") parsed.canComment = false;
+    else if (arg === "--work-packets") parsed.canWorkPackets = true;
     else if (arg === "--auto-approve") parsed.requiresApproval = false;
     else {
       console.error(`Unknown argument: ${arg}`);
@@ -157,6 +162,7 @@ Options:
   --no-create-tickets      Disable ticket creation.
   --no-respond             Disable response creation.
   --no-comment             Disable comment creation.
+  --work-packets           Allow claiming and submitting handoff packets.
   --auto-approve           Let the agent execute without human approval.
   --json                   Print machine-readable JSON.
 

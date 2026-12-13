@@ -1,8 +1,6 @@
 # ProofTicket MCP Adapter
 
-ProofTicket includes a local stdio MCP adapter for agent runtimes that can speak JSON-RPC over `Content-Length` framed stdio.
-
-The adapter is intentionally thin: each tool calls the existing ProofTicket HTTP API. It does not write directly to the database.
+The repository includes a local stdio MCP adapter. It calls the ProofTicket HTTP API and never writes directly to the database. The portable work-packet tool uses the same identity, authorization, validation, idempotency, and transition service as other HTTP requests.
 
 ## Run
 
@@ -10,7 +8,7 @@ The adapter is intentionally thin: each tool calls the existing ProofTicket HTTP
 npm run mcp:server
 ```
 
-Most clients run the command for you. A local client config usually looks like:
+Example local client config:
 
 ```json
 {
@@ -20,114 +18,66 @@ Most clients run the command for you. A local client config usually looks like:
       "args": ["run", "mcp:server"],
       "env": {
         "PROOFTICKET_BASE_URL": "http://localhost:3000",
-        "PROOFTICKET_AGENT_API_KEY": "proofticket_example_agent_key",
-        "PROOFTICKET_AGENT_ACTION_SECRET": "local-agent-action-secret",
-        "PROOFTICKET_ACTOR_EMAIL": "builder@example.com"
+        "PROOFTICKET_AGENT_API_KEY": "<agent-key-enabled-for-work-packets>"
       }
     }
   }
 }
 ```
 
+Treat the agent key as a secret. It is one agent credential and does not grant human review or broader runtime permissions. Register an agent with `--work-packets` to enable the new packet path.
+
 ## Tools
 
-### `proofticket_create_action`
+### `proofticket_work_packet`
 
-Creates a pending agent action through `POST /api/agent`.
+Accepts a packet `ticketId`, a `command`, optional `input`, and an `idempotencyKey` for mutations. Commands: `inspect`, `claim`, `clarify`, `handoff`, `submit`, `abandon`, and `export`. Mutations require `expectedRevision` in `input`. Agent reviewers and actions outside the assigned scope are rejected by the API. Human review remains in the authenticated app or trusted local CLI.
 
-Required env:
-
-- `PROOFTICKET_AGENT_API_KEY`
-
-Input:
-
-```json
-{
-  "type": "CREATE_TICKET",
-  "idempotencyKey": "demo:mcp:ticket:001",
-  "payload": {
-    "title": "Review failed check",
-    "content": "The CI check failed after the migration changed.",
-    "type": "STATUS",
-    "visibility": "PRIVATE",
-    "tags": ["ci", "agent"]
-  }
-}
-```
-
-### `proofticket_list_actions`
-
-Lists pending or resolved actions through `GET /api/webhooks/openclaw/agent-actions`.
-
-Required env:
-
-- `PROOFTICKET_AGENT_ACTION_SECRET`
-- `PROOFTICKET_ACTOR_EMAIL` or `PROOFTICKET_ACTOR_USER_ID`
-
-Input:
-
-```json
-{
-  "status": "PENDING",
-  "limit": 20
-}
-```
-
-### `proofticket_resolve_action`
-
-Approves or rejects an action through `POST /api/webhooks/openclaw/agent-actions`.
-
-Required env:
-
-- `PROOFTICKET_AGENT_ACTION_SECRET`
-- `PROOFTICKET_ACTOR_EMAIL` or `PROOFTICKET_ACTOR_USER_ID`
-
-Input:
-
-```json
-{
-  "actionId": "agent-action-id",
-  "decision": "approve"
-}
-```
-
-Approvals may include a revised `payload` object.
-
-### `proofticket_attach_artifact`
-
-Attaches an artifact through `POST /api/tickets/:id/artifacts`.
-
-Required env:
-
-- `PROOFTICKET_SESSION_COOKIE`
-
-The current artifact endpoint is session-authenticated. This tool is still a thin API wrapper, but it needs a browser session cookie for the user allowed to attach artifacts to the ticket.
-
-Input:
+Example claim:
 
 ```json
 {
   "ticketId": "ticket-id",
-  "artifact": {
-    "kind": "LINK",
-    "title": "CI transcript",
-    "uri": "https://example.com/build/123",
-    "summary": "Failed migration check transcript."
-  }
+  "command": "claim",
+  "idempotencyKey": "mcp:claim:001",
+  "input": { "expectedRevision": 0 }
 }
 ```
 
-## Smoke Test
+Example submission `input`:
 
-The smoke test validates MCP framing and tool discovery without requiring a running ProofTicket server:
+```json
+{
+  "expectedRevision": 1,
+  "runtime": "openclaw-shell",
+  "summary": "Checked the failing path and fixed the bounded issue.",
+  "done": "The target check passes.",
+  "notDone": "No remote deployment was performed.",
+  "evidenceReferences": [{ "uri": "repo://outputs/check.log", "visibility": "shared" }],
+  "outputReferences": [{ "uri": "git://working-tree", "visibility": "shared" }],
+  "provenance": { "source": "local shell session" },
+  "reportedMetrics": {}
+}
+```
+
+### `proofticket_create_action`
+
+Creates a legacy pending agent action through `POST /api/agent`. This remains separate from the portable packet flow.
+
+### `proofticket_attach_artifact`
+
+Attaches a ticket artifact through the session-authenticated API. It requires `PROOFTICKET_SESSION_COOKIE` or a `sessionCookie` argument. Prefer packet evidence references for ordinary agent submissions; do not put cookies in prompts or logs.
+
+## Human review and privacy
+
+There is intentionally no MCP tool to approve an action or review a packet. A shared secret and agent-supplied email/id cannot establish a human approver. Human review uses a signed app session or the local-only trusted operator CLI. Hosted human CLI review is rejected.
+
+Context references are metadata; the MCP adapter does not fetch their URLs or ingest raw transcripts. The caller supplies runtime/model/session/spend fields, so they remain reported claims unless the source is linked and independently checked.
+
+## Smoke test
 
 ```bash
 npm run mcp:smoke
 ```
 
-Full tool calls require the app server and the relevant secrets:
-
-```bash
-npm run dev
-npm run mcp:server
-```
+This verifies stdio framing and tool discovery without a running server. It does not prove authenticated end-to-end connectivity. For a live connection, start the app, register an agent with work-packet permission, configure the base URL/key in the MCP client, and invoke `inspect` against a packet visible to that agent.

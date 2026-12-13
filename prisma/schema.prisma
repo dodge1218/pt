@@ -76,6 +76,7 @@ model User {
   responses Response[]
   comments  Comment[]
   artifacts TicketArtifact[]
+  workReviews WorkReview[]
 
   // Social
   sentFriendRequests     Friendship[] @relation("FriendRequester")
@@ -144,6 +145,7 @@ model Ticket {
 
   responses Response[]
   artifacts TicketArtifact[]
+  handoffPacket WorkPacket?
 
   // Project link
   projectId String?
@@ -184,6 +186,137 @@ enum TicketVisibility {
   PRIVATE // Only bridge members
   FRIENDS // Visible to friends
   PUBLIC // Visible to everyone
+}
+
+enum HandoffState {
+  READY
+  CLAIMED
+  CLARIFICATION_REQUESTED
+  SUBMITTED
+  REVISION_REQUESTED
+  PARTIALLY_ACCEPTED
+  ACCEPTED
+  REJECTED
+  ESCALATED
+  ABANDONED
+  EXPIRED
+}
+
+enum HandoffEventType {
+  CREATED
+  CLAIMED
+  CLARIFICATION_REQUESTED
+  CLARIFICATION_ANSWERED
+  HANDED_OFF
+  SUBMITTED
+  REVIEWED
+  ABANDONED
+  EXPIRED
+}
+
+enum WorkActorKind {
+  HUMAN
+  AGENT
+  SYSTEM
+}
+
+enum WorkReviewDecision {
+  ACCEPT
+  PARTIAL
+  REQUEST_CHANGES
+  REJECT
+  ESCALATE
+}
+
+model WorkPacket {
+  id                    String       @id @default(cuid())
+  ticketId              String       @unique
+  ticket                Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  createRequestKey      String       @unique
+  createRequestHash     String
+  schemaVersion         Int          @default(1)
+  goal                  String
+  scope                 String
+  constraints           String       @default("[]")
+  acceptanceCriteria    String       @default("[]")
+  contextReferences     String       @default("[]")
+  allowedAuthority      String       @default("[\"read\",\"propose\"]")
+  budget                String?
+  outputFormat          String?
+  dependencies          String       @default("[]")
+  expiresAt             DateTime?
+  recipientKind         WorkActorKind?
+  recipientId           String?
+  state                 HandoffState @default(READY)
+  revision              Int          @default(0)
+  currentSubmission     Int          @default(0)
+  claimedByKind         WorkActorKind?
+  claimedById           String?
+  nextAction            String?
+  events                WorkEvent[]
+  submissions           WorkSubmission[]
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  @@index([state, expiresAt])
+}
+
+model WorkEvent {
+  id             String          @id @default(cuid())
+  packetId       String
+  packet         WorkPacket      @relation(fields: [packetId], references: [id], onDelete: Cascade)
+  type           HandoffEventType
+  actorKind      WorkActorKind
+  actorId        String
+  idempotencyKey String
+  requestHash    String
+  payload        String          @default("{}")
+  createdAt      DateTime        @default(now())
+
+  @@unique([packetId, idempotencyKey])
+  @@index([packetId, createdAt])
+}
+
+model WorkSubmission {
+  id                 String        @id @default(cuid())
+  packetId           String
+  packet             WorkPacket    @relation(fields: [packetId], references: [id], onDelete: Cascade)
+  version            Int
+  actorKind          WorkActorKind
+  actorId            String
+  runtime            String?
+  provider           String?
+  model              String?
+  sessionId          String?
+  summary            String
+  done               String
+  notDone            String
+  outputReferences   String        @default("[]")
+  evidenceReferences String        @default("[]")
+  provenance         String        @default("{}")
+  reportedMetrics    String        @default("{}")
+  contentHash        String
+  idempotencyKey     String
+  createdAt          DateTime      @default(now())
+  review             WorkReview?
+
+  @@unique([packetId, version])
+  @@unique([packetId, idempotencyKey])
+  @@index([packetId, createdAt])
+}
+
+model WorkReview {
+  id               String             @id @default(cuid())
+  submissionId     String             @unique
+  submission       WorkSubmission     @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  reviewerUserId   String
+  reviewer         User               @relation(fields: [reviewerUserId], references: [id])
+  decision         WorkReviewDecision
+  rationale        String
+  criteriaResults  String             @default("[]")
+  nextAction       String?
+  idempotencyKey   String
+  createdAt        DateTime           @default(now())
 }
 
 model TicketArtifact {
@@ -393,6 +526,7 @@ model AgentProxy {
   canCreateTickets Boolean @default(true)
   canRespond       Boolean @default(true)
   canComment       Boolean @default(true)
+  canWorkPackets   Boolean @default(false)
   requiresApproval Boolean @default(true) // human must approve before posting
 
   ownerId String

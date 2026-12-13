@@ -1,0 +1,25 @@
+{
+  "expectedRevision": 1,
+  "runtime": "coding-cli",
+  "summary": "Added an owner and bridge-membership check before listing responses.",
+  "done": "The response GET now checks the parent ticket and returns no private content for unauthenticated and non-member requests.",
+  "notDone": "No production database migration was applied. No live hosted route was exercised.",
+  "outputReferences": [
+    {
+      "uri": "repo://src/app/api/tickets/[id]/responses/route.ts",
+      "label": "Changed route",
+      "visibility": "shared",
+      "version": "commit-or-working-tree-ref"
+    }
+  ],
+  "evidenceReferences": [
+    {
+      "uri": "test://private-response-access",
+      "label": "Authorization regression",
+      "summary": "Owner/member/non-member cases against the local test database.",
+      "visibility": "shared"
+    }
+  ],
+  "provenance": { "source": "local-cli", "sessionId": "example-session" },
+  "reportedMetrics": {}
+}

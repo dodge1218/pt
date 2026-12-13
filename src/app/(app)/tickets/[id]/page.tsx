@@ -9,6 +9,7 @@ import { ResponseForm } from "@/components/response-form";
 import { AgentAttribution } from "@/components/agent-attribution";
 import { TicketActions } from "@/components/ticket-actions";
 import { ArtifactForm } from "@/components/artifact-form";
+import { WorkPacketPanel } from "@/components/work-packet-panel";
 
 const positionLabels: Record<string, { icon: string; label: string; color: string }> = {
   AGREE: { icon: "✅", label: "Agrees", color: "text-green-400" },
@@ -53,25 +54,43 @@ export default async function TicketDetailPage({
         },
         orderBy: { createdAt: "desc" },
       },
+      handoffPacket: {
+        include: {
+          events: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
+          submissions: { include: { review: true }, orderBy: [{ version: "asc" }, { id: "asc" }] },
+        },
+      },
     },
   });
 
   if (!ticket) notFound();
 
-  // Check visibility
+  const viewerMembership = session?.user?.id && ticket.bridgeId
+    ? await prisma.bridgeMember.findUnique({ where: { userId_bridgeId: { userId: session.user.id, bridgeId: ticket.bridgeId } } })
+    : null;
+  // Check visibility before loading any recipient data.
   if (ticket.visibility !== "PUBLIC" && session?.user?.id !== ticket.authorId) {
-    if (!session?.user?.id) notFound();
-    if (ticket.bridgeId) {
-      const membership = await prisma.bridgeMember.findUnique({
-        where: { userId_bridgeId: { userId: session.user.id, bridgeId: ticket.bridgeId } },
-      });
-      if (!membership) notFound();
-    } else {
-      notFound();
-    }
+    if (!session?.user?.id || !viewerMembership) notFound();
   }
 
   const isOwner = session?.user?.id === ticket.authorId;
+  const canReviewPacket = isOwner || viewerMembership?.role === "OWNER";
+  const canHandoffPacket = isOwner || Boolean(viewerMembership);
+  const bridgeMembers = ticket.bridgeId && canHandoffPacket
+    ? await prisma.bridgeMember.findMany({ where: { bridgeId: ticket.bridgeId }, select: { userId: true } })
+    : [];
+  const recipientOwnerIds = Array.from(new Set([ticket.authorId, ...bridgeMembers.map((member) => member.userId)]));
+  const packetAgents = canHandoffPacket ? await prisma.agentProxy.findMany({
+    where: { ownerId: { in: recipientOwnerIds }, canWorkPackets: true },
+    select: { id: true, ownerId: true, name: true },
+  }) : [];
+  const recipientUsers = bridgeMembers.length
+    ? await prisma.user.findMany({ where: { id: { in: bridgeMembers.map((member) => member.userId).filter((userId) => userId !== session?.user?.id) } }, select: { id: true, name: true, github: true } })
+    : [];
+  const packetRecipients = [
+    ...recipientUsers.map((user) => ({ kind: "HUMAN", id: user.id, label: user.name || user.github || "Bridge member" })),
+    ...packetAgents.map((agent) => ({ kind: "AGENT", id: agent.id, label: agent.name })),
+  ];
   const tags = parseJsonArray(ticket.tags);
   const canAttachArtifact = Boolean(
     session?.user?.id &&
@@ -191,6 +210,18 @@ export default async function TicketDetailPage({
         <div className="prose prose-invert max-w-none mb-8 p-6 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
           <div className="whitespace-pre-wrap text-sm">{ticket.content}</div>
         </div>
+
+        {ticket.handoffPacket && session?.user?.id && (
+          <WorkPacketPanel
+            ticketId={ticket.id}
+            initialPacket={ticket.handoffPacket}
+            viewerId={session.user.id}
+            isOwner={isOwner}
+            canReview={canReviewPacket}
+            canHandoff={canHandoffPacket}
+            recipients={packetRecipients}
+          />
+        )}
 
         {/* Artifacts */}
         <div className="mb-8">

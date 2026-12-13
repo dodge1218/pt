@@ -13,7 +13,7 @@ const artifactSchema = z.object({
   title: z.string().min(1).max(200),
   uri: z.string().max(2000).optional(),
   summary: z.string().max(2000).optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   provider: z.string().max(80).optional(),
   model: z.string().max(120).optional(),
   inputTokens: z.coerce.number().int().nonnegative().optional(),
@@ -143,7 +143,7 @@ export async function POST(
     return NextResponse.json(artifact, { status: 201 });
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: "Validation failed", details: e.errors }, { status: 400 });
+      return NextResponse.json({ error: "Validation failed", details: e.issues }, { status: 400 });
     }
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }

@@ -1,10 +1,19 @@
-# Deployment
+# Deployment and Local Operations
 
-ProofTicket is currently private and local-first, but the app is prepared for a standard Vercel + Supabase deployment.
+ProofTicket is a local prototype. Hosted-alpha notes are preparation only; no production deployment is authorized or performed. Invite allowlisting controls who can sign in, but the application does not enforce tenant/workspace isolation and is not ready for untrusted multi-tenant data.
 
-For an invited hosted alpha, use `docs/ALPHA-DEPLOYMENT.md` as the runbook. This file covers the general deployment mechanics.
+## Local SQLite
 
-For a production-like local database without Supabase:
+```bash
+npm install
+npm run setup:local
+export PROOFTICKET_LOCAL_OPERATOR_EMAIL="builder@example.com"
+npm run dev
+```
+
+`setup:local` creates `.env` only if absent, generates the SQLite Prisma client, pushes the schema, seeds demo data, and runs preflight. It does not overwrite existing `.env`. Human CLI lifecycle actions accept only local SQLite or loopback Postgres and use the configured local operator identity. Agent CLI/MCP actions use `PROOFTICKET_AGENT_API_KEY` and agent scope checks.
+
+## Local Postgres
 
 ```bash
 docker compose up -d postgres
@@ -13,131 +22,36 @@ set -a; . ./.env.postgres.local; set +a
 npm run dev
 ```
 
-SQLite remains the default quickstart. Postgres local development uses `prisma/schema.postgres.prisma` because Prisma database providers are declared in the schema, not only in `DATABASE_URL`. When switching back to SQLite, rerun `npm run setup:local -- --skip-seed` or `npx prisma generate`.
-
-## Required Production Env
-
-```env
-DATABASE_URL="postgresql://..."
-AUTH_URL="https://your-domain.example"
-AUTH_SECRET="generate-a-long-random-secret"
-NEXTAUTH_URL="https://your-domain.example"
-NEXTAUTH_SECRET="same-or-equivalent-long-random-secret"
-GITHUB_CLIENT_ID="..."
-GITHUB_CLIENT_SECRET="..."
-PROOFTICKET_ALLOWED_EMAILS="builder@example.com,reviewer@example.com"
-```
-
-`DATABASE_URL` should be a pooled Supabase/Postgres connection string for the app runtime. Do not deploy production on SQLite.
-`PROOFTICKET_ALLOWED_EMAILS` is optional locally. In hosted alpha it should be set to a comma-separated list of invited tester emails.
-
-## Optional Env
-
-```env
-GROQ_API_KEY="..."
-GEMINI_API_KEY="..."
-PROOFTICKET_CRON_SECRET="long-random-token-for-delivery-processing"
-PROOFTICKET_CONTEXTCLAW_SECRET="long-random-token-for-contextclaw-ingest"
-PROOFTICKET_BASE_URL="https://your-domain.example"
-PROOFTICKET_AGENT_ACTION_SECRET="long-random-token-for-agent-action-review"
-PROOFTICKET_OPENCLAW_SECRET="long-random-token-for-machine-webhooks"
-PROOFTICKET_GITHUB_WEBHOOK_SECRET="long-random-token-for-github-webhooks"
-ENABLE_DEMO_AUTH="false"
-```
-
-`PROOFTICKET_CRON_SECRET` protects `POST /api/proofticket/queue` when called by a scheduled worker.
-`PROOFTICKET_BASE_URL` is used by `npm run queue:process` when cron runs from a shell.
-`PROOFTICKET_CONTEXTCLAW_SECRET` protects machine-to-machine ContextClaw ingestion at `POST /api/contextclaw/receipts`, `POST /api/contextclaw/manifests`, and `POST /api/webhooks/contextclaw`.
-`PROOFTICKET_AGENT_ACTION_SECRET` protects terminal listing and approval at `GET/POST /api/webhooks/openclaw/agent-actions`. If unset, ProofTicket falls back to `PROOFTICKET_OPENCLAW_SECRET` for backward compatibility.
-`PROOFTICKET_OPENCLAW_SECRET` protects `POST /api/webhooks/openclaw` for signed machine-webhook ticket creation.
-`PROOFTICKET_GITHUB_WEBHOOK_SECRET` protects `POST /api/webhooks/github` for GitHub event ingestion.
-`ENABLE_DEMO_AUTH` may be `true` for local demos, but production preflight rejects it.
-
-## Machine Webhook Sender
-
-Run this from a terminal manager or proceed loop when a pass should become a durable ProofTicket handoff:
+Switching back to SQLite:
 
 ```bash
-npm run openclaw:ticket -- \
-  --url "$PROOFTICKET_BASE_URL" \
-  --idempotency-key "$SESSION_ID:$PASS_ID:handoff" \
-  --actor-email "$PROOFTICKET_ACTOR_EMAIL" \
-  --source hermes \
-  --title "Agent handoff" \
-  --content "$SUMMARY"
+npm run setup:local -- --skip-seed
 ```
 
-The command posts to `POST /api/webhooks/openclaw` using `PROOFTICKET_OPENCLAW_SECRET`.
+## Schema/deploy boundary
 
-Terminal list/approve/reject uses `PROOFTICKET_AGENT_ACTION_SECRET`:
+The SQLite schema is `prisma/schema.prisma`; `prisma/schema.postgres.prisma` duplicates the model set for local Postgres. Validate both before changes. The current repository has no checked Prisma migration history and uses `prisma db push`; `prisma migrate deploy` is not a verified path. Before any hosted schema upgrade, review provider-specific SQL migrations, test forward/rollback on copies, and document backups/restores.
 
-```bash
-npm run proofticket:actions -- \
-  --url "$PROOFTICKET_BASE_URL" \
-  --actor-email "$PROOFTICKET_ACTOR_EMAIL"
-```
+Hosted alpha guidance in [`ALPHA-DEPLOYMENT.md`](ALPHA-DEPLOYMENT.md) is not deployment authorization. Its blockers include tenant isolation, webhook attribution/replay defense, API key lifecycle, distributed rate limiting, migration/restore plans, audit failure handling, export PII semantics, and Postgres authorization tests.
 
-```bash
-npm run proofticket:action -- \
-  --url "$PROOFTICKET_BASE_URL" \
-  --decision approve \
-  --action-id "$ACTION_ID" \
-  --actor-email "$PROOFTICKET_ACTOR_EMAIL"
-```
+## External integrations
 
-The commands call `GET/POST /api/webhooks/openclaw/agent-actions`.
+GitHub webhook ingestion creates tickets/artifacts from signed events and performs no GitHub writes. ContextClaw ingestion records caller-supplied receipts/manifests; values are reported, not independently verified. The old shared-secret agent action resolution endpoint now requires a human app session; a machine key and caller-supplied email/id cannot approve as a human.
+
+Do not put secrets in tickets, evidence, screenshots, environment examples, or shell history. Redaction is best-effort pattern handling, not DLP. Never treat packet references as permission to fetch private URLs.
 
 ## Checks
 
-Run these before deployment:
-
 ```bash
-npm run preflight:production
+npm run preflight
 npx prisma validate
+DATABASE_URL="postgresql://proofticket:proofticket@localhost:5432/proofticket" npx prisma validate --schema prisma/schema.postgres.prisma
+npm run test:handoff
+npm run mcp:smoke
+npm run smoke:redaction
+npm run demo:readiness
 npm run build
 npm audit --audit-level=moderate --omit=dev
 ```
 
-The normal `npm run build` runs a non-blocking preflight locally. In production, preflight fails on missing GitHub OAuth, missing Auth.js secret/url, placeholder secrets, localhost URLs, or SQLite.
-
-After the server starts, verify runtime health:
-
-```bash
-npm run health -- --url "$PROOFTICKET_BASE_URL"
-```
-
-The command checks `GET /api/health`, including database connectivity.
-
-## Local Setup
-
-For local development:
-
-```bash
-npm install
-npm run setup:local
-npm run dev
-```
-
-`setup:local` creates `.env` from `.env.example` only if `.env` does not exist. It does not overwrite local secrets.
-
-## Database
-
-For the current prototype:
-
-```bash
-npx prisma db push
-```
-
-Before public launch, switch to a migration-based deploy flow:
-
-```bash
-npx prisma migrate deploy
-```
-
-For hosted alpha with the Postgres schema:
-
-```bash
-DATABASE_URL="postgresql://..." npx prisma migrate deploy --schema prisma/schema.postgres.prisma
-```
-
-Do not commit `.env`, local SQLite databases, `.next`, screenshots with private data, or generated logs.
+Record exact outputs and unavailable infrastructure in [`outputs/TEST_REPORT.md`](../outputs/TEST_REPORT.md). Passing local checks do not prove production safety, certification, customer demand, or successful deployment.

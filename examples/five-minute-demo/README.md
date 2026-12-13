@@ -1,176 +1,89 @@
-# ProofTicket Five-Minute Demo
+# Five-Minute Portable Handoff Demo
 
-This demo shows the core ProofTicket workflow:
+This local CLI walkthrough completes one human-to-agent-to-human handoff and writes a portable receipt. It needs no browser cookie, hosted account, external service, or database editing. The local operator identity is trusted only because the operator controls the local database and machine.
 
-1. start ProofTicket locally,
-2. submit an agent-created ticket with evidence,
-3. list pending agent actions,
-4. inspect the pending action as a receipt,
-5. approve the action,
-6. export the resulting ticket as an evidence bundle.
-
-It uses generic demo values. Replace secrets, emails, and keys with your own local values.
-
-## 1. Prepare Local App
-
-From the repo root:
+## 1. Prepare the local database
 
 ```bash
 npm install
 npm run setup:local
-export PROOFTICKET_AGENT_ACTION_SECRET="local-agent-action-secret"
-npm run dev
+export PROOFTICKET_LOCAL_OPERATOR_EMAIL="builder@example.com"
 ```
 
-In another terminal:
+`setup:local` seeds the demo owner `builder@example.com`. The CLI refuses human operations when `DATABASE_URL` is not a SQLite file or loopback Postgres URL. This is not a way to authenticate to a hosted ProofTicket instance.
+
+## 2. Register an agent with packet permission
 
 ```bash
-npm run health
+export PROOFTICKET_AGENT_API_KEY="$(npm run --silent proofticket:agent-register -- \
+  --owner-email builder@example.com \
+  --name "Five-Minute Demo Agent" \
+  --work-packets \
+  --json \
+  | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>console.log(JSON.parse(s).apiKey))')"
 ```
 
-Expected result:
+The raw key is returned once and only its SHA-256 digest is stored. Keep the key out of files, transcripts, and screenshots.
 
-```text
-ProofTicket health ok: database=ok
-```
-
-## 2. Configure Demo Env
-
-Register a local-only agent and configure the terminal approval secret.
+## 3. Create the packet as the local human
 
 ```bash
-export PROOFTICKET_BASE_URL="http://localhost:3000"
-export PROOFTICKET_AGENT_API_KEY="$(
-  npm run --silent proofticket:agent-register -- \
-    --owner-email builder@example.com \
-    --name "Five-Minute Demo Agent" \
-    --json \
-  | node -e 'let input=""; process.stdin.on("data", d => input += d); process.stdin.on("end", () => console.log(JSON.parse(input).apiKey));'
-)"
-export PROOFTICKET_AGENT_ACTION_SECRET="local-agent-action-secret"
-export PROOFTICKET_ACTOR_EMAIL="builder@example.com"
+TICKET_ID="$(npm run --silent proofticket:work -- create \
+  --idempotency-key demo:create:001 \
+  --input-file examples/five-minute-demo/handoff-packet.json \
+  | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>console.log(JSON.parse(s).ticketId))')"
+echo "$TICKET_ID"
 ```
 
-`proofticket:agent-register` prints the raw API key once and stores only its SHA-256 digest.
+The packet declares a goal, scope, constraints, acceptance criteria, a repository context reference, and an informational budget. Those declarations describe the request; they do not grant shell or external-system authority.
 
-If the server is already running without `PROOFTICKET_AGENT_ACTION_SECRET`, stop it and restart it with that environment variable set.
-
-To print the complete command sequence without reading this walkthrough:
+## 4. Claim and submit as the agent
 
 ```bash
-bash examples/five-minute-demo/print-demo-commands.sh
+npm run proofticket:work -- claim \
+  --ticket-id "$TICKET_ID" \
+  --idempotency-key demo:claim:001 \
+  --input-file examples/five-minute-demo/claim.json
+
+npm run proofticket:work -- submit \
+  --ticket-id "$TICKET_ID" \
+  --idempotency-key demo:submit:001 \
+  --input-file examples/five-minute-demo/submission.json
 ```
 
-## 3. Agent Files Ticket With Evidence
+The agent key determines actor identity and must belong to the ticket owner or an authorized bridge collaborator. The submission records done/not-done, runtime declaration, evidence/output references, and optional source-reported metrics. Empty metrics mean “not reported.”
+
+## 5. Review the exact version as the human
 
 ```bash
-cat examples/five-minute-demo/agent-ticket-with-evidence.json \
-  | npm run proofticket:agent -- \
-    --type CREATE_TICKET \
-    --idempotency-key demo:agent:evidence:001
+unset PROOFTICKET_AGENT_API_KEY
+npm run proofticket:work -- review \
+  --ticket-id "$TICKET_ID" \
+  --idempotency-key demo:review:001 \
+  --input-file examples/five-minute-demo/review.json
 ```
 
-Expected result:
+The example accepts the first submitted version, so the printed command sequence ends in `ACCEPTED`. The automated lifecycle test also exercises a requested revision, second submission, and final acceptance. To inspect that branch manually, change the fixture to `REQUEST_CHANGES`, then follow the revision sequence below.
 
-```json
-{
-  "ok": true,
-  "body": {
-    "status": "PENDING"
-  }
-}
-```
+To demonstrate a revision, the agent reclaims at revision 3, submits a new version at revision 4 with a new idempotency key and an input file updated to `expectedRevision: 4`; then the human reviews version 2 at revision 5. Prior submission and review remain in the receipt.
 
-## 4. Human Lists Pending Actions
+## 6. Export a portable receipt
 
 ```bash
-npm run proofticket:actions -- \
-  --actor-email "$PROOFTICKET_ACTOR_EMAIL" \
-  --status PENDING
+npm run proofticket:work -- export --ticket-id "$TICKET_ID" --output "${TICKET_ID}-receipt.json"
 ```
 
-Copy the action id from the output.
+The JSON links the ticket and packet to actor-attributed events, all immutable submission versions, the review decision, evidence, hashes, and next action. Re-exporting unchanged records produces byte-identical output. Hashes detect accidental content changes; they do not prove actor identity or claim truth.
 
-## 5. Human Inspects The Action Receipt
+## 7. Optional web and MCP surfaces
 
-```bash
-npm run proofticket:receipt -- \
-  --action-id "<agent-action-id>"
-```
+Start the app separately with `npm run dev` to inspect the ticket and accessible review UI after signing in. The local demo's human CLI does not use a session cookie. For MCP, enable packet permission for an agent, set `PROOFTICKET_BASE_URL` and `PROOFTICKET_AGENT_API_KEY`, then use `proofticket_work_packet`; MCP does not expose human review.
 
-The receipt shows the action status, agent attribution, payload, result id if resolved, and any audit events already attached to the action.
+## What this workflow demonstrates
 
-## 6. Human Approves Action
+- One packet survives the boundary between local CLI actors and the web/MCP APIs.
+- Server-side code validates actor scope, revision, state transitions, and idempotency.
+- A human decision evaluates one specific submission version.
+- The receipt is redacted, deterministic, and readable without the runtime transcript.
 
-```bash
-npm run proofticket:action -- \
-  --decision approve \
-  --action-id "<agent-action-id>" \
-  --actor-email "$PROOFTICKET_ACTOR_EMAIL"
-```
-
-Expected result:
-
-```json
-{
-  "ok": true,
-  "body": {
-    "status": "approved",
-    "resultId": "<ticket-id>"
-  }
-}
-```
-
-Open the ticket:
-
-```text
-http://localhost:3000/tickets/<ticket-id>
-```
-
-The ticket should show agent attribution and the attached evidence artifact.
-
-## 7. Export The Evidence Bundle
-
-```bash
-npm run proofticket:evidence -- \
-  --ticket-id "<ticket-id>"
-```
-
-Expected result:
-
-```text
-wrote /path/to/proofticket/outputs/evidence/<ticket-id>-evidence.json
-wrote /path/to/proofticket/outputs/evidence/<ticket-id>-evidence.md
-```
-
-The bundle includes the ticket, artifacts, related agent actions, responses, comments, and audit events in deterministic order.
-
-## Optional: GitHub PR Event To Ticket
-
-With the app still running:
-
-```bash
-export PROOFTICKET_GITHUB_WEBHOOK_SECRET="local-github-webhook-secret"
-export PROOFTICKET_ACTOR_EMAIL="$PROOFTICKET_ACTOR_EMAIL"
-npm run github:webhook:demo
-```
-
-This sends a signed local fixture for a GitHub pull request event. ProofTicket creates a private review ticket with repository and PR artifacts. It does not write back to GitHub.
-
-## What This Proves
-
-- Agents can submit structured work without browser access.
-- Agent work can stay pending until a human approves it.
-- Evidence can travel with the ticket.
-- The final ticket becomes durable shared context.
-- Agent work can be inspected as a receipt.
-- Tickets can be exported as proof-oriented evidence bundles.
-- GitHub events can create review tickets through a signed webhook.
-
-## What This Does Not Prove Yet
-
-- hosted multi-tenant deployment,
-- GitHub write-back or full PR/CI sync,
-- MCP/A2A protocol adapters,
-- org-level RBAC,
-- production billing or compliance.
+It does not establish hosted tenant isolation, external customer demand, GitHub write-back, runtime sandboxing, budget enforcement, signed proof, or compliance.

@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { ProfileCard } from "@/components/profile-card";
+import { buildProfileProofStats } from "@/lib/profile-proof";
 
 export default async function FriendsPage() {
   const session = await auth();
@@ -12,13 +13,69 @@ export default async function FriendsPage() {
     prisma.friendship.findMany({
       where: { requesterId: session.user.id },
       include: {
-        receiver: { select: { id: true, name: true, image: true, github: true, headline: true } },
+        receiver: {
+          select: {
+            id: true,
+            name: true,
+            image: true,
+            github: true,
+            headline: true,
+            deliveryMode: true,
+            activeStart: true,
+            activeEnd: true,
+            tickets: {
+              where: { deletedAt: null, visibility: "PUBLIC" },
+              select: { id: true },
+            },
+            artifacts: {
+              where: {
+                kind: "CONTEXTCLAW_RECEIPT",
+                ticket: { deletedAt: null, visibility: "PUBLIC" },
+              },
+              select: {
+                model: true,
+                inputTokens: true,
+                outputTokens: true,
+                contextSavedTokens: true,
+                costUsd: true,
+              },
+            },
+          },
+        },
       },
     }),
     prisma.friendship.findMany({
       where: { receiverId: session.user.id },
       include: {
-        requester: { select: { id: true, name: true, image: true, github: true, headline: true } },
+        requester: {
+          select: {
+            id: true,
+            name: true,
+            image: true,
+            github: true,
+            headline: true,
+            deliveryMode: true,
+            activeStart: true,
+            activeEnd: true,
+            tickets: {
+              where: { deletedAt: null, visibility: "PUBLIC" },
+              select: { id: true },
+            },
+            artifacts: {
+              where: {
+                kind: "CONTEXTCLAW_RECEIPT",
+                ticket: { deletedAt: null, visibility: "PUBLIC" },
+              },
+              select: {
+                model: true,
+                inputTokens: true,
+                outputTokens: true,
+                contextSavedTokens: true,
+                costUsd: true,
+              },
+            },
+          },
+        },
       },
     }),
   ]);
@@ -48,6 +105,13 @@ export default async function FriendsPage() {
               <ProfileCard
                 key={user.id}
                 user={user}
+                proof={buildProfileProofStats({
+                  ticketCount: user.tickets.length,
+                  artifacts: user.artifacts,
+                  deliveryMode: user.deliveryMode,
+                  activeStart: user.activeStart,
+                  activeEnd: user.activeEnd,
+                })}
                 action={
                   <div className="flex gap-1">
                     <form action={`/api/friends`} method="POST">
@@ -100,7 +164,17 @@ export default async function FriendsPage() {
       ) : (
         <div className="space-y-2">
           {friends.map((user) => (
-            <ProfileCard key={user.id} user={user} />
+            <ProfileCard
+              key={user.id}
+              user={user}
+              proof={buildProfileProofStats({
+                ticketCount: user.tickets.length,
+                artifacts: user.artifacts,
+                deliveryMode: user.deliveryMode,
+                activeStart: user.activeStart,
+                activeEnd: user.activeEnd,
+              })}
+            />
           ))}
         </div>
       )}

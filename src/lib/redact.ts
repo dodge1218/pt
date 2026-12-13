@@ -1,4 +1,4 @@
-const SECRET_KEY_PATTERN = /(secret|api[_-]?key|apikey|authorization|password|credential|client[_-]?secret|private[_-]?key|session)/i;
+const SECRET_KEY_PATTERN = /(secret|api[_-]?key|apikey|authorization|password|credential|client[_-]?secret|private[_-]?key|(?:^|[_-])session(?:[_-]?(?:cookie|token|secret|key))|^session$)/i;
 const TOKEN_KEY_PATTERN = /(^token$|^tokens$|[_-]token$|[_-]tokens$|^token[_-]|^tokens[_-]|auth[_-]?token|access[_-]?token|refresh[_-]?token)/i;
 
 const SECRET_VALUE_PATTERNS = [

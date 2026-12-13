@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "title": "Add a failing regression test for private response access",
+  "description": "Close the private-ticket response read gap and add a regression for a non-member.",
+  "goal": "Ensure only ticket owners and authorized bridge members can read private responses and comments.",
+  "scope": "Inspect and update the response API route and its access policy. Keep the change limited to reads for private tickets.",
+  "constraints": [
+    "Do not change public-ticket response behavior.",
+    "Do not fetch external URLs.",
+    "Do not include session transcripts in the packet."
+  ],
+  "acceptanceCriteria": [
+    "An unauthenticated request cannot read a private ticket's responses.",
+    "A signed-in non-member receives a forbidden or not-found response.",
+    "The ticket owner and bridge members can read responses.",
+    "The regression test uses the real database-backed access policy."
+  ],
+  "contextReferences": [
+    {
+      "uri": "repo://src/app/api/tickets/[id]/responses/route.ts",
+      "label": "Response route",
+      "summary": "Review the GET authorization path.",
+      "visibility": "shared",
+      "version": "working-tree"
+    }
+  ],
+  "allowedAuthority": ["read", "propose"],
+  "budget": { "enforcement": "informational" },
+  "dependencies": [],
+  "outputFormat": "A patch, test result, files changed, limitations, and an explicit done/not-done declaration.",
+  "visibility": "PRIVATE"
+}

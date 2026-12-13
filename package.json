@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "prebuild": "node scripts/preflight.mjs",
+    "prebuild": "node scripts/prebuild.mjs",
     "preflight": "node scripts/preflight.mjs",
     "preflight:production": "NODE_ENV=production node scripts/preflight.mjs --production",
     "demo:readiness": "node scripts/check-demo-readiness.mjs",
@@ -28,6 +28,8 @@
     "proofticket:receipt": "node scripts/inspect-agent-action.mjs",
     "proofticket:evidence": "node scripts/export-ticket-evidence.mjs",
     "proofticket:deletion-requests": "node scripts/list-deletion-requests.mjs",
+    "proofticket:work": "tsx scripts/work-packet.ts",
+    "test:handoff": "node scripts/test-handoff.mjs",
     "mcp:server": "node scripts/mcp-server.mjs",
     "mcp:smoke": "node scripts/smoke-mcp-server.mjs --input | node scripts/mcp-server.mjs | node scripts/smoke-mcp-server.mjs",
     "github:webhook:demo": "node examples/github-webhook/send-demo-event.mjs",
@@ -35,7 +37,8 @@
     "openclaw:action": "node scripts/resolve-agent-action.mjs"
   },
   "overrides": {
-    "postcss": "8.5.14"
+    "postcss": "8.5.23",
+    "esbuild": "0.28.1"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.0.0",
@@ -56,17 +59,19 @@
     "groq-sdk": "^0.10.0",
     "lucide-react": "^0.400.0",
     "next": "^15.5.16",
-    "next-auth": "5.0.0-beta.30",
+    "next-auth": "^5.0.0-beta.32",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tailwind-merge": "^2.3.0",
-    "zod": "^3.23.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.2.2",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
     "prisma": "^6.0.0",
     "tailwindcss": "^4.0.0",
     "tsx": "^4.0.0",

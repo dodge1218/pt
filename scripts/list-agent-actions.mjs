@@ -33,31 +33,23 @@ const baseUrl =
   process.env.AUTH_URL ||
   process.env.NEXTAUTH_URL ||
   "http://localhost:3000";
-const secret = args.secret || process.env.PROOFTICKET_AGENT_ACTION_SECRET || process.env.PROOFTICKET_OPENCLAW_SECRET;
-const actorEmail = args.actorEmail || process.env.PROOFTICKET_ACTOR_EMAIL;
-const actorUserId = args.actorUserId || process.env.PROOFTICKET_ACTOR_USER_ID;
+const sessionCookie = process.env.PROOFTICKET_SESSION_COOKIE;
 const status = args.status || "PENDING";
 const limit = args.limit || "20";
 
-if (!secret) {
-  console.error("PROOFTICKET_AGENT_ACTION_SECRET or PROOFTICKET_OPENCLAW_SECRET is required to list agent actions.");
-  process.exit(1);
-}
-if (!actorEmail && !actorUserId) {
-  console.error("--actor-email, --actor-user-id, PROOFTICKET_ACTOR_EMAIL, or PROOFTICKET_ACTOR_USER_ID is required.");
+if (!sessionCookie) {
+  console.error("PROOFTICKET_SESSION_COOKIE is required; a machine secret cannot authenticate a human action reviewer.");
   process.exit(1);
 }
 
 const endpoint = new URL("/api/webhooks/openclaw/agent-actions", baseUrl);
-if (actorEmail) endpoint.searchParams.set("actorEmail", actorEmail);
-if (actorUserId) endpoint.searchParams.set("actorUserId", actorUserId);
 endpoint.searchParams.set("status", status);
 endpoint.searchParams.set("limit", limit);
 
 try {
   const response = await fetch(endpoint, {
     method: "GET",
-    headers: { Authorization: `Bearer ${secret}` },
+    headers: { Cookie: sessionCookie },
   });
 
   const text = await response.text();
@@ -111,9 +103,6 @@ function parseArgs(argv) {
     if (arg === "--help" || arg === "-h") parsed.help = true;
     else if (arg === "--json") parsed.json = true;
     else if (arg === "--url") parsed.url = argv[++i];
-    else if (arg === "--secret") parsed.secret = argv[++i];
-    else if (arg === "--actor-email") parsed.actorEmail = argv[++i];
-    else if (arg === "--actor-user-id") parsed.actorUserId = argv[++i];
     else if (arg === "--status") parsed.status = argv[++i];
     else if (arg === "--limit") parsed.limit = argv[++i];
     else {
@@ -129,21 +118,17 @@ function isRecord(value) {
 }
 
 function printHelp() {
-  console.log(`List ProofTicket agent actions through the signed terminal endpoint.
+  console.log(`List ProofTicket agent actions through an authenticated human session.
 
 Usage:
-  npm run proofticket:actions -- --actor-email builder@example.com
-  npm run proofticket:actions -- --actor-email builder@example.com --status ALL --limit 50
-  npm run proofticket:actions -- --actor-email builder@example.com --json
+  npm run proofticket:actions -- --status PENDING
+  npm run proofticket:actions -- --status ALL --limit 50
+  npm run proofticket:actions -- --status PENDING --json
 
 Required env:
-  PROOFTICKET_AGENT_ACTION_SECRET=<shared-secret>
-
-Fallback env:
-  PROOFTICKET_OPENCLAW_SECRET=<shared-secret>
+  PROOFTICKET_SESSION_COOKIE=<authenticated browser session cookie>
 
 Optional env:
   PROOFTICKET_BASE_URL=http://localhost:3000
-  PROOFTICKET_ACTOR_EMAIL=builder@example.com
 `);
 }

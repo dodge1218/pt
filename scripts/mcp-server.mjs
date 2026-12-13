@@ -50,65 +50,28 @@ const tools = [
     },
   },
   {
-    name: "proofticket_list_actions",
-    description: "List agent actions through GET /api/webhooks/openclaw/agent-actions.",
+    name: "proofticket_work_packet",
+    description: "Inspect, claim, clarify, hand off, submit, or export a portable work packet. Human review remains a human-only action in the ProofTicket app or trusted local CLI.",
     inputSchema: {
       type: "object",
       properties: {
-        actorEmail: {
+        ticketId: { type: "string" },
+        command: {
           type: "string",
-          description: "Actor email used for scope filtering. Defaults to PROOFTICKET_ACTOR_EMAIL.",
+          enum: ["inspect", "claim", "clarify", "handoff", "submit", "abandon", "export"],
         },
-        actorUserId: {
+        idempotencyKey: {
           type: "string",
-          description: "Actor user id used for scope filtering. Defaults to PROOFTICKET_ACTOR_USER_ID.",
+          description: "Required for state changes; reuse the same key when retrying the same request.",
         },
-        status: {
-          type: "string",
-          description: "Action status filter.",
-          default: "PENDING",
-        },
-        limit: {
-          type: "integer",
-          minimum: 1,
-          maximum: 100,
-          default: 20,
-        },
-        secret: {
-          type: "string",
-          description: "Optional override. Defaults to PROOFTICKET_AGENT_ACTION_SECRET.",
-        },
-      },
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "proofticket_resolve_action",
-    description: "Approve or reject an action through POST /api/webhooks/openclaw/agent-actions.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        actionId: { type: "string" },
-        decision: { type: "string", enum: ["approve", "reject"] },
-        actorEmail: {
-          type: "string",
-          description: "Approver email. Defaults to PROOFTICKET_ACTOR_EMAIL.",
-        },
-        actorUserId: {
-          type: "string",
-          description: "Approver user id. Defaults to PROOFTICKET_ACTOR_USER_ID.",
-        },
-        payload: {
+        input: {
           type: "object",
-          description: "Optional revised payload for approvals.",
+          description: "Command-specific validated input. expectedRevision is required for state changes.",
           additionalProperties: true,
         },
-        secret: {
-          type: "string",
-          description: "Optional override. Defaults to PROOFTICKET_AGENT_ACTION_SECRET.",
-        },
+        agentApiKey: { type: "string", description: "Optional override. Defaults to PROOFTICKET_AGENT_API_KEY." },
       },
-      required: ["actionId", "decision"],
+      required: ["ticketId", "command"],
       additionalProperties: false,
     },
   },
@@ -154,8 +117,7 @@ const tools = [
 
 const toolHandlers = {
   proofticket_create_action: createAction,
-  proofticket_list_actions: listActions,
-  proofticket_resolve_action: resolveAction,
+  proofticket_work_packet: workPacket,
   proofticket_attach_artifact: attachArtifact,
 };
 
@@ -307,51 +269,28 @@ async function createAction(args) {
   });
 }
 
-async function listActions(args) {
-  const secret = stringArg(args.secret) || process.env.PROOFTICKET_AGENT_ACTION_SECRET || process.env.PROOFTICKET_OPENCLAW_SECRET;
-  if (!secret) throw new Error("PROOFTICKET_AGENT_ACTION_SECRET or PROOFTICKET_OPENCLAW_SECRET is required.");
+async function workPacket(args) {
+  const ticketId = stringArg(args.ticketId);
+  const command = stringArg(args.command);
+  const apiKey = stringArg(args.agentApiKey) || process.env.PROOFTICKET_AGENT_API_KEY;
+  if (!ticketId || !command) throw new Error("ticketId and command are required.");
+  if (!apiKey) throw new Error("PROOFTICKET_AGENT_API_KEY is required.");
 
-  const actorEmail = stringArg(args.actorEmail) || process.env.PROOFTICKET_ACTOR_EMAIL;
-  const actorUserId = stringArg(args.actorUserId) || process.env.PROOFTICKET_ACTOR_USER_ID;
-  if (!actorEmail && !actorUserId) {
-    throw new Error("actorEmail, actorUserId, PROOFTICKET_ACTOR_EMAIL, or PROOFTICKET_ACTOR_USER_ID is required.");
+  const endpoint = `/api/work-packets/${encodeURIComponent(ticketId)}`;
+  const headers = { Authorization: `Bearer ${apiKey}` };
+  if (command === "inspect" || command === "export") {
+    return httpJson(endpoint + (command === "export" ? "?format=receipt" : ""), { method: "GET", headers });
   }
-
-  const query = new URLSearchParams();
-  if (actorEmail) query.set("actorEmail", actorEmail);
-  if (actorUserId) query.set("actorUserId", actorUserId);
-  query.set("status", stringArg(args.status) || "PENDING");
-  query.set("limit", String(numberArg(args.limit, 20)));
-
-  return httpJson(`/api/webhooks/openclaw/agent-actions?${query.toString()}`, {
-    method: "GET",
-    headers: { Authorization: `Bearer ${secret}` },
-  });
-}
-
-async function resolveAction(args) {
-  const secret = stringArg(args.secret) || process.env.PROOFTICKET_AGENT_ACTION_SECRET || process.env.PROOFTICKET_OPENCLAW_SECRET;
-  if (!secret) throw new Error("PROOFTICKET_AGENT_ACTION_SECRET or PROOFTICKET_OPENCLAW_SECRET is required.");
-
-  const decision = stringArg(args.decision);
-  if (!["approve", "reject"].includes(decision)) throw new Error("decision must be approve or reject.");
-
-  const actorEmail = stringArg(args.actorEmail) || process.env.PROOFTICKET_ACTOR_EMAIL;
-  const actorUserId = stringArg(args.actorUserId) || process.env.PROOFTICKET_ACTOR_USER_ID;
-  if (!actorEmail && !actorUserId) {
-    throw new Error("actorEmail, actorUserId, PROOFTICKET_ACTOR_EMAIL, or PROOFTICKET_ACTOR_USER_ID is required.");
+  if (!["claim", "clarify", "handoff", "submit", "abandon"].includes(command)) {
+    throw new Error("Unsupported agent work-packet command.");
   }
-
-  return httpJson("/api/webhooks/openclaw/agent-actions", {
+  const idempotencyKey = stringArg(args.idempotencyKey);
+  if (!idempotencyKey) throw new Error("idempotencyKey is required for a state change.");
+  if (!isRecord(args.input)) throw new Error("input must be an object.");
+  return httpJson(endpoint, {
     method: "POST",
-    headers: { Authorization: `Bearer ${secret}` },
-    body: compact({
-      actionId: stringArg(args.actionId),
-      decision,
-      actorEmail,
-      actorUserId,
-      payload: isRecord(args.payload) ? args.payload : undefined,
-    }),
+    headers,
+    body: { ...args.input, command, idempotencyKey },
   });
 }
 
@@ -456,8 +395,6 @@ Usage:
 Required env depends on called tools:
   PROOFTICKET_BASE_URL=http://localhost:3000
   PROOFTICKET_AGENT_API_KEY=<agent-api-key>
-  PROOFTICKET_AGENT_ACTION_SECRET=<shared-secret>
-  PROOFTICKET_ACTOR_EMAIL=builder@example.com
   PROOFTICKET_SESSION_COOKIE=<browser-session-cookie>
 `);
 }
